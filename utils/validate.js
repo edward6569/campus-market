@@ -1,0 +1,102 @@
+// 表单校验公共函数
+var CONSTANTS = require('./constants');
+
+// 取表单字段：只接受字符串，去掉首尾空格；数组等其他类型一律当作空字符串
+function str(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// 按字符计数（中文、表情都算 1 个字）
+function charLen(text) {
+  return Array.from(text || '').length;
+}
+
+function between(text, min, max) {
+  var n = charLen(text);
+  return n >= min && n <= max;
+}
+
+function isUsername(text) {
+  return /^[A-Za-z0-9_]{4,20}$/.test(text);
+}
+
+// 0–99999.99，最多两位小数
+function isPrice(text) {
+  return /^\d{1,5}(\.\d{1,2})?$/.test(text);
+}
+
+function isImageUrl(text) {
+  return text.length <= 255 && /^https?:\/\/[^\s"'<>]+$/i.test(text);
+}
+
+// 路径参数里的 id：必须是正整数
+function toId(value) {
+  if (typeof value !== 'string' || !/^[1-9]\d{0,9}$/.test(value)) {
+    return null;
+  }
+  var n = Number(value);
+  return n <= 4294967295 ? n : null;
+}
+
+// LIKE 查询参数：转义 % 和 _，再在两边加 %
+function likeParam(text) {
+  return '%' + text.replace(/[\\%_]/g, '\\$&') + '%';
+}
+
+// 登录后跳转的地址：只允许站内相对路径，防止跳到外站
+function safeNext(value) {
+  if (typeof value === 'string' && /^\/(?![\/\\])/.test(value) && value.indexOf('\\') === -1) {
+    return value;
+  }
+  return '/';
+}
+
+// 商品表单（F5 发布、F11 编辑共用）
+function itemForm(body) {
+  var form = {
+    title: str(body.title),
+    categoryId: str(body.categoryId),
+    price: str(body.price),
+    conditionLevel: str(body.conditionLevel),
+    imageUrl: str(body.imageUrl),
+    description: str(body.description)
+  };
+  var errors = {};
+  if (!between(form.title, 2, 30)) {
+    errors.title = '标题需要 2–30 个字';
+  }
+  if (toId(form.categoryId) === null) {
+    errors.categoryId = '请选择分类';
+  }
+  if (!isPrice(form.price)) {
+    errors.price = '价格需为 0–99999.99 之间的数字，最多两位小数';
+  }
+  if (!CONSTANTS.CONDITIONS[form.conditionLevel]) {
+    errors.conditionLevel = '请选择成色';
+  }
+  if (form.imageUrl && !isImageUrl(form.imageUrl)) {
+    errors.imageUrl = '图片链接需以 http:// 或 https:// 开头，且不超过 255 个字符';
+  }
+  if (!between(form.description, 5, 500)) {
+    errors.description = '描述需要 5–500 个字';
+  }
+  return { form: form, errors: errors };
+}
+
+function hasErrors(errors) {
+  return Object.keys(errors).length > 0;
+}
+
+module.exports = {
+  str: str,
+  charLen: charLen,
+  between: between,
+  isUsername: isUsername,
+  isPrice: isPrice,
+  isImageUrl: isImageUrl,
+  toId: toId,
+  likeParam: likeParam,
+  safeNext: safeNext,
+  itemForm: itemForm,
+  hasErrors: hasErrors
+};

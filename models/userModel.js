@@ -1,0 +1,98 @@
+// 用户（F3、F4、F10、F14、F16）
+var db = require('../config/db');
+var validate = require('../utils/validate');
+
+function first(callback) {
+  return function (err, rows) {
+    if (err) {
+      return callback(err);
+    }
+    callback(null, rows[0] || null);
+  };
+}
+
+function findById(id, callback) {
+  db.query('SELECT * FROM users WHERE id = ?', [id], first(callback));
+}
+
+function findByUsername(username, callback) {
+  db.query('SELECT * FROM users WHERE username = ?', [username], first(callback));
+}
+
+function findByStudentNo(studentNo, callback) {
+  db.query('SELECT id FROM users WHERE student_no = ?', [studentNo], first(callback));
+}
+
+function create(user, callback) {
+  db.query(
+    'INSERT INTO users (student_no, username, password_hash, nickname) VALUES (?, ?, ?, ?)',
+    [user.studentNo, user.username, user.passwordHash, user.nickname],
+    function (err, result) {
+      if (err) {
+        return callback(err);
+      }
+      callback(null, result.insertId);
+    }
+  );
+}
+
+var ADMIN_SELECT =
+  'SELECT u.id, u.student_no, s.real_name, u.username, u.nickname, u.role, u.status, ' +
+  'u.ban_reason, u.banned_at, u.created_at, ' +
+  '(SELECT COUNT(*) FROM items i WHERE i.user_id = u.id) AS item_count ' +
+  'FROM users u LEFT JOIN students s ON s.student_no = u.student_no ';
+
+// F14：管理员查看用户列表，q 同时匹配学号、用户名、昵称；不列出管理员
+function search(q, callback) {
+  var sql = ADMIN_SELECT + 'WHERE u.role = 0';
+  var params = [];
+  if (q) {
+    var like = validate.likeParam(q);
+    sql += ' AND (u.student_no LIKE ? OR u.username LIKE ? OR u.nickname LIKE ?)';
+    params.push(like, like, like);
+  }
+  sql += ' ORDER BY u.created_at DESC, u.id DESC';
+  db.query(sql, params, callback);
+}
+
+function findDetailForAdmin(id, callback) {
+  db.query(ADMIN_SELECT + 'WHERE u.id = ? AND u.role = 0', [id], first(callback));
+}
+
+// F16 封禁：只针对普通用户、且当前是正常状态；在事务连接 conn 上执行
+function ban(conn, id, reason, callback) {
+  conn.query(
+    'UPDATE users SET status = 0, ban_reason = ?, banned_at = NOW() WHERE id = ? AND role = 0 AND status = 1',
+    [reason, id],
+    function (err, result) {
+      if (err) {
+        return callback(err);
+      }
+      callback(null, result.affectedRows);
+    }
+  );
+}
+
+function unban(conn, id, callback) {
+  conn.query(
+    'UPDATE users SET status = 1, ban_reason = NULL, banned_at = NULL WHERE id = ? AND role = 0 AND status = 0',
+    [id],
+    function (err, result) {
+      if (err) {
+        return callback(err);
+      }
+      callback(null, result.affectedRows);
+    }
+  );
+}
+
+module.exports = {
+  findById: findById,
+  findByUsername: findByUsername,
+  findByStudentNo: findByStudentNo,
+  create: create,
+  search: search,
+  findDetailForAdmin: findDetailForAdmin,
+  ban: ban,
+  unban: unban
+};

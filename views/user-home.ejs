@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+
+<div class="profile">
+  <div class="avatar"><%= Array.from(profile.nickname)[0] %></div>
+  <div>
+    <h1><%= profile.nickname %> <% if (profile.student_no) { %><span class="verified">已认证</span><% } %></h1>
+    <p class="muted">注册于 <%= timeText(profile.created_at).slice(0, 10) %><% if (!banned || (currentUser && currentUser.role === 1)) { %> · 已卖出 <%= soldCount %> 件<% } %></p>
+  </div>
+</div>
+
+<% if (banned) { %>
+  <div class="status-banner status-4">该用户已被封禁</div>
+<% } %>
+
+<% if (!banned || (currentUser && currentUser.role === 1)) { %>
+  <h2>在售宝贝（<%= items.length %>）</h2>
+  <% if (items.length === 0) { %>
+    <div class="empty">暂时没有在售的宝贝</div>
+  <% } else { %>
+    <div class="grid">
+      <% items.forEach(function (item) { %>
+        <%- include('partials/item-card', { item: item }) %>
+      <% }); %>
+    </div>
+  <% } %>
+<% } %>
+
+<%- include('partials/footer') %>

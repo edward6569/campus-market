@@ -1,0 +1,56 @@
+<%- include('partials/header') %>
+
+<div class="form-page">
+  <h1><%= item ? '编辑商品' : '发布闲置' %></h1>
+  <form method="post" action="<%= item ? '/items/' + item.id + '/edit' : '/items' %>" class="form" novalidate>
+    <label>标题
+      <input type="text" name="title" value="<%= form.title || '' %>" maxlength="30" placeholder="2–30 个字，比如：九成新高等数学上册">
+      <% if (errors.title) { %><span class="field-error"><%= errors.title %></span><% } %>
+    </label>
+
+    <label>分类
+      <select name="categoryId">
+        <option value="">请选择分类</option>
+        <% categories.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= String(c.id) === String(form.categoryId) ? 'selected' : '' %>><%= c.name %></option>
+        <% }); %>
+      </select>
+      <% if (errors.categoryId) { %><span class="field-error"><%= errors.categoryId %></span><% } %>
+    </label>
+
+    <label>价格（元）
+      <input type="text" name="price" value="<%= form.price || '' %>" inputmode="decimal" placeholder="0–99999.99，填 0 表示免费送">
+      <% if (errors.price) { %><span class="field-error"><%= errors.price %></span><% } %>
+    </label>
+
+    <fieldset>
+      <legend>成色</legend>
+      <div class="radio-group">
+        <% Object.keys(CONDITIONS).forEach(function (key) { %>
+          <label class="radio">
+            <input type="radio" name="conditionLevel" value="<%= key %>" <%= String(form.conditionLevel) === key ? 'checked' : '' %>>
+            <%= CONDITIONS[key] %>
+          </label>
+        <% }); %>
+      </div>
+      <% if (errors.conditionLevel) { %><span class="field-error"><%= errors.conditionLevel %></span><% } %>
+    </fieldset>
+
+    <label>图片链接（选填）
+      <input type="url" name="imageUrl" value="<%= form.imageUrl || '' %>" maxlength="255" placeholder="https://...，不填则使用默认图片">
+      <% if (errors.imageUrl) { %><span class="field-error"><%= errors.imageUrl %></span><% } %>
+    </label>
+
+    <label>描述
+      <textarea name="description" rows="5" maxlength="500" placeholder="5–500 个字：入手渠道、使用情况、交易地点等"><%= form.description || '' %></textarea>
+      <% if (errors.description) { %><span class="field-error"><%= errors.description %></span><% } %>
+    </label>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary"><%= item ? '保存修改' : '发布' %></button>
+      <a class="btn" href="<%= item ? '/items/' + item.id : '/items/my' %>">取消</a>
+    </div>
+  </form>
+</div>
+
+<%- include('partials/footer') %>

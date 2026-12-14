@@ -1,0 +1,25 @@
+<%- include('partials/header') %>
+
+<h1>我的私信</h1>
+
+<% if (chats.length === 0) { %>
+  <div class="empty">还没有私信，在商品详情页点“私信卖家”就可以开始聊天</div>
+<% } else { %>
+  <ul class="chat-list">
+    <% chats.forEach(function (c) { %>
+      <li>
+        <a href="/chats/<%= c.id %>" class="chat-row">
+          <div class="chat-row-head">
+            <strong><%= c.other_name %></strong>
+            <% if (c.my_unread > 0) { %><span class="badge"><%= c.my_unread %></span><% } %>
+            <span class="muted right"><%= timeText(c.last_message_at) %></span>
+          </div>
+          <div class="muted">关于：<%= c.item_title %></div>
+          <div class="chat-last"><%= c.last_content || '还没有消息' %></div>
+        </a>
+      </li>
+    <% }); %>
+  </ul>
+<% } %>
+
+<%- include('partials/footer') %>

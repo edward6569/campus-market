@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+
+<form class="search" method="get" action="/">
+  <% if (currentCategory) { %><input type="hidden" name="category" value="<%= currentCategory %>"><% } %>
+  <input type="search" name="q" value="<%= q %>" placeholder="搜索标题或描述，比如：高数教材" maxlength="30">
+  <button type="submit" class="btn btn-primary">搜索</button>
+</form>
+
+<div class="categories">
+  <a href="/<%= q ? '?q=' + encodeURIComponent(q) : '' %>" class="chip <%= !currentCategory ? 'active' : '' %>">全部</a>
+  <% categories.forEach(function (c) { %>
+    <a href="/?category=<%= c.id %><%= q ? '&q=' + encodeURIComponent(q) : '' %>" class="chip <%= currentCategory === c.id ? 'active' : '' %>"><%= c.name %></a>
+  <% }); %>
+</div>
+
+<% if (q) { %><p class="muted">“<%= q %>”的搜索结果：<%= items.length %> 件</p><% } %>
+
+<% if (items.length === 0) { %>
+  <div class="empty">没有找到相关闲置</div>
+<% } else { %>
+  <div class="grid">
+    <% items.forEach(function (item) { %>
+      <%- include('partials/item-card', { item: item }) %>
+    <% }); %>
+  </div>
+<% } %>
+
+<%- include('partials/footer') %>

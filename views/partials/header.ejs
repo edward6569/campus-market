@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof title !== 'undefined' ? title + ' - ' : '' %>校园闲置集市</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="container topbar-inner">
+    <a class="logo" href="/">校园<span>闲置</span>集市</a>
+    <input type="checkbox" id="nav-toggle" class="nav-toggle">
+    <label for="nav-toggle" class="nav-toggle-label">菜单</label>
+    <nav class="nav">
+      <a href="/">首页</a>
+      <% if (currentUser && currentUser.role === 1) { %>
+        <a href="/admin">管理后台</a>
+        <span class="nav-user">管理员 <%= currentUser.nickname %></span>
+      <% } else if (currentUser) { %>
+        <a href="/items/publish" class="nav-publish">发布闲置</a>
+        <a href="/items/my">我的发布</a>
+        <a href="/chats">私信<% if (unreadCount > 0) { %><span class="badge"><%= unreadCount %></span><% } %></a>
+        <a href="/users/<%= currentUser.id %>" class="nav-user"><%= currentUser.nickname %></a>
+      <% } else { %>
+        <a href="/login">登录</a>
+        <a href="/register">注册</a>
+      <% } %>
+      <% if (currentUser) { %>
+        <form method="post" action="/logout" class="inline-form">
+          <button type="submit" class="link-button">退出</button>
+        </form>
+      <% } %>
+    </nav>
+  </div>
+</header>
+<main class="container">
+<% if (flash) { %>
+  <div class="flash flash-<%= flash.type %>"><%= flash.text %></div>
+<% } %>

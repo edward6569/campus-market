@@ -1,0 +1,53 @@
+<%- include('partials/header') %>
+
+<div class="page-head">
+  <h1>我的发布</h1>
+  <a class="btn btn-primary" href="/items/publish">发布闲置</a>
+</div>
+
+<% if (items.length === 0) { %>
+  <div class="empty">还没有发布闲置，<a href="/items/publish">去发布</a></div>
+<% } else { %>
+  <ul class="row-list">
+    <% items.forEach(function (item) { %>
+      <li class="row-item">
+        <a href="/items/<%= item.id %>" class="row-thumb">
+          <img src="<%= imageSrc(item.image_url) %>" alt="" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+        </a>
+        <div class="row-main">
+          <a href="/items/<%= item.id %>" class="row-title"><%= item.title %></a>
+          <div>
+            <span class="price <%= Number(item.price) === 0 ? 'free' : '' %>"><%= priceText(item.price) %></span>
+            <span class="status-pill status-<%= item.status %>"><%= statusText(item.status) %></span>
+          </div>
+          <div class="muted"><%= item.views %> 次浏览 · <%= item.fav_count %> 人想要 · <%= timeText(item.created_at) %></div>
+          <% if (item.status === 4) { %>
+            <div class="field-error">下架原因：<%= item.takedown_reason %>（如有疑问请联系管理员）</div>
+          <% } %>
+        </div>
+        <div class="row-actions">
+          <% if (item.status === 1 || item.status === 3) { %>
+            <a class="btn btn-small" href="/items/<%= item.id %>/edit">编辑</a>
+          <% } %>
+          <% if (item.status === 1) { %>
+            <form method="post" action="/items/<%= item.id %>/status" class="inline-form">
+              <input type="hidden" name="action" value="sold">
+              <button type="submit" class="btn btn-small">标记已售出</button>
+            </form>
+            <form method="post" action="/items/<%= item.id %>/status" class="inline-form">
+              <input type="hidden" name="action" value="off">
+              <button type="submit" class="btn btn-small">下架</button>
+            </form>
+          <% } else if (item.status === 3) { %>
+            <form method="post" action="/items/<%= item.id %>/status" class="inline-form">
+              <input type="hidden" name="action" value="on">
+              <button type="submit" class="btn btn-small btn-primary">重新上架</button>
+            </form>
+          <% } %>
+        </div>
+      </li>
+    <% }); %>
+  </ul>
+<% } %>
+
+<%- include('partials/footer') %>

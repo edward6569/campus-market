@@ -1,0 +1,30 @@
+// 管理后台（A01–A13），整个路由都要求管理员身份
+var express = require('express');
+var auth = require('../middlewares/auth');
+var adminController = require('../controllers/adminController');
+var checkId = require('./param');
+
+var router = express.Router();
+router.use(auth.requireAdmin);
+router.param('id', checkId);
+
+router.get('/', function (req, res) {
+  res.redirect('/admin/categories');
+});
+
+router.get('/categories', adminController.categories);
+router.post('/categories', adminController.createCategory);
+router.post('/categories/:id/edit', adminController.updateCategory);
+router.post('/categories/:id/toggle', adminController.toggleCategory);
+router.post('/categories/:id/delete', adminController.deleteCategory);
+
+router.get('/users', adminController.users);
+router.get('/users/:id', adminController.userDetail);
+router.post('/users/:id/ban', adminController.ban);
+router.post('/users/:id/unban', adminController.unban);
+
+router.get('/items', adminController.items);
+router.post('/items/:id/takedown', adminController.takedown);
+router.post('/items/:id/restore', adminController.restore);
+
+module.exports = router;

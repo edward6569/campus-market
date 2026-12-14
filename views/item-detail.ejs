@@ -1,0 +1,113 @@
+<%- include('partials/header') %>
+
+<div class="detail">
+  <div class="detail-img">
+    <img src="<%= imageSrc(item.image_url) %>" alt="<%= item.title %>" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+  </div>
+  <div class="detail-info">
+    <h1><%= item.title %></h1>
+    <div class="detail-price <%= Number(item.price) === 0 ? 'free' : '' %>"><%= priceText(item.price) %></div>
+
+    <% if (item.status !== 1) { %>
+      <div class="status-banner status-<%= item.status %>">
+        <%= statusText(item.status) %>
+        <% if (item.status === 4 && item.takedown_reason) { %>：<%= item.takedown_reason %><% } %>
+      </div>
+    <% } %>
+    <% if (item.seller_status === 0) { %>
+      <div class="status-banner status-4">卖家已被封禁，商品对其他用户不可见</div>
+    <% } %>
+
+    <dl class="detail-meta">
+      <dt>成色</dt><dd><%= conditionText(item.condition_level) %></dd>
+      <dt>分类</dt><dd><%= item.category_name %></dd>
+      <dt>卖家</dt>
+      <dd>
+        <a href="/users/<%= item.user_id %>"><%= item.nickname %></a>
+        <% if (item.seller_verified) { %><span class="verified">已认证</span><% } %>
+      </dd>
+      <dt>发布时间</dt><dd><%= timeText(item.created_at) %></dd>
+      <dt>浏览 / 想要</dt><dd><%= item.views %> 次浏览 · <%= item.fav_count %> 人想要</dd>
+    </dl>
+
+    <div class="actions">
+      <% if (isOwner) { %>
+        <% if (item.status === 1 || item.status === 3) { %>
+          <a class="btn" href="/items/<%= item.id %>/edit">编辑</a>
+        <% } %>
+        <a class="btn" href="/items/my">管理我的发布</a>
+      <% } else if (isAdmin) { %>
+        <% if (item.status === 1 || item.status === 3) { %>
+          <form method="post" action="/admin/items/<%= item.id %>/takedown" class="reason-form">
+            <input type="hidden" name="back" value="/items/<%= item.id %>">
+            <input type="text" name="reason" placeholder="违规下架原因（2–100 字）" maxlength="100" required>
+            <button type="submit" class="btn btn-danger">违规下架</button>
+          </form>
+        <% } else if (item.status === 4) { %>
+          <form method="post" action="/admin/items/<%= item.id %>/restore" class="inline-form">
+            <input type="hidden" name="back" value="/items/<%= item.id %>">
+            <button type="submit" class="btn">恢复商品</button>
+          </form>
+        <% } %>
+      <% } else if (onSale) { %>
+        <% if (currentUser) { %>
+          <form method="post" action="/items/<%= item.id %>/favorite" class="inline-form">
+            <button type="submit" class="btn <%= favorited ? '' : 'btn-primary' %>"><%= favorited ? '取消想要' : '我想要' %></button>
+          </form>
+          <form method="post" action="/items/<%= item.id %>/chat" class="inline-form">
+            <button type="submit" class="btn">私信卖家</button>
+          </form>
+        <% } else { %>
+          <a class="btn btn-primary" href="/login?next=/items/<%= item.id %>">我想要</a>
+          <a class="btn" href="/login?next=/items/<%= item.id %>">私信卖家</a>
+        <% } %>
+      <% } else if (favorited) { %>
+        <form method="post" action="/items/<%= item.id %>/favorite" class="inline-form">
+          <button type="submit" class="btn">取消想要</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<section class="panel">
+  <h2>宝贝描述</h2>
+  <p class="description"><%= item.description %></p>
+</section>
+
+<section class="panel" id="messages">
+  <h2>留言（<%= messages.length %>）</h2>
+  <% if (messages.length === 0) { %>
+    <p class="muted">还没有留言</p>
+  <% } %>
+  <ul class="message-list">
+    <% messages.forEach(function (m) { %>
+      <li>
+        <div class="message-head">
+          <a href="/users/<%= m.user_id %>"><%= m.nickname %></a>
+          <% if (m.user_id === item.user_id) { %><span class="tag tag-seller">卖家</span><% } %>
+          <span class="muted"><%= timeText(m.created_at) %></span>
+          <% if (currentUser && currentUser.id === m.user_id) { %>
+            <form method="post" action="/messages/<%= m.id %>/delete" class="inline-form">
+              <button type="submit" class="link-button">删除</button>
+            </form>
+          <% } %>
+        </div>
+        <div class="message-body"><%= m.content %></div>
+      </li>
+    <% }); %>
+  </ul>
+
+  <% if (onSale && !isAdmin) { %>
+    <% if (currentUser) { %>
+      <form method="post" action="/items/<%= item.id %>/messages" class="message-form">
+        <textarea name="content" rows="3" maxlength="200" placeholder="问问卖家，比如：还在吗？可以小刀吗？（1–200 字）" required></textarea>
+        <button type="submit" class="btn btn-primary">发表留言</button>
+      </form>
+    <% } else { %>
+      <p class="muted"><a href="/login?next=/items/<%= item.id %>">登录</a> 后可以留言</p>
+    <% } %>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

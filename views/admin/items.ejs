@@ -1,0 +1,30 @@
+<%- include('../partials/header') %>
+<%- include('../partials/admin-nav', { active: 'items' }) %>
+
+<h1>违规商品</h1>
+<% if (items.length === 0) { %>
+  <div class="empty">目前没有违规下架的商品</div>
+<% } else { %>
+  <table class="table">
+    <thead><tr><th>标题</th><th>发布人</th><th>下架原因</th><th>下架时间</th><th>操作人</th><th></th></tr></thead>
+    <tbody>
+      <% items.forEach(function (item) { %>
+        <tr>
+          <td><a href="/items/<%= item.id %>"><%= item.title %></a></td>
+          <td><a href="/admin/users/<%= item.user_id %>"><%= item.nickname %></a></td>
+          <td><%= item.takedown_reason %></td>
+          <td><%= timeText(item.taken_at) %></td>
+          <td><%= item.admin_name || '' %></td>
+          <td>
+            <form method="post" action="/admin/items/<%= item.id %>/restore" class="inline-form">
+              <input type="hidden" name="back" value="/admin/items">
+              <button type="submit" class="btn btn-small">恢复</button>
+            </form>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+<% } %>
+
+<%- include('../partials/footer') %>

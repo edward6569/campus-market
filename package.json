@@ -1,0 +1,23 @@
+{
+  "name": "campus-market",
+  "version": "1.0.0",
+  "private": true,
+  "description": "校园闲置集市（闲鱼校园版）——《后端开发技术》课程综合实训",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "initdb": "node scripts/initdb.js",
+    "test:smoke": "node tests/smoke.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "dotenv": "^18.0.10",
+    "ejs": "^7.0.2",
+    "express": "^4.22.3",
+    "express-session": "^1.19.0",
+    "mysql2": "^3.26.6"
+  }
+}

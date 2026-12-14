@@ -1,0 +1,214 @@
+// 用户模块：F3 注册、F4 登录与退出、F10 个人主页
+var bcrypt = require('bcryptjs');
+var studentModel = require('../models/studentModel');
+var userModel = require('../models/userModel');
+var itemModel = require('../models/itemModel');
+var validate = require('../utils/validate');
+var auth = require('../middlewares/auth');
+var CONSTANTS = require('../utils/constants');
+
+var BCRYPT_ROUNDS = 10;
+
+function showRegister(req, res) {
+  res.render('register', { title: '注册', form: {}, errors: {} });
+}
+
+function register(req, res, next) {
+  var form = {
+    studentNo: validate.str(req.body.studentNo),
+    realName: validate.str(req.body.realName),
+    username: validate.str(req.body.username),
+    nickname: validate.str(req.body.nickname)
+  };
+  // 密码不去空格，原样使用
+  var password = typeof req.body.password === 'string' ? req.body.password : '';
+  var password2 = typeof req.body.password2 === 'string' ? req.body.password2 : '';
+  var errors = {};
+
+  if (!validate.between(form.studentNo, 1, 20)) {
+    errors.studentNo = '请填写学号';
+  }
+  if (!validate.between(form.realName, 1, 20)) {
+    errors.realName = '请填写真实姓名';
+  }
+  if (!validate.isUsername(form.username)) {
+    errors.username = '用户名需要 4–20 位，只能是字母、数字、下划线';
+  }
+  if (!validate.between(form.nickname, 1, 12)) {
+    errors.nickname = '昵称需要 1–12 个字';
+  }
+  if (password.length < 6 || password.length > 20) {
+    errors.password = '密码需要 6–20 位';
+  } else if (password !== password2) {
+    errors.password2 = '两次输入的密码不一致';
+  }
+
+  function fail() {
+    res.render('register', { title: '注册', form: form, errors: errors });
+  }
+
+  if (validate.hasErrors(errors)) {
+    return fail();
+  }
+
+  studentModel.findByNoAndName(form.studentNo, form.realName, function (err, student) {
+    if (err) {
+      return next(err);
+    }
+    if (!student) {
+      errors.studentNo = '学号与姓名不匹配，只有本校在校学生可以注册';
+      return fail();
+    }
+    userModel.findByStudentNo(form.studentNo, function (err, existing) {
+      if (err) {
+        return next(err);
+      }
+      if (existing) {
+        errors.studentNo = '该学号已注册';
+        return fail();
+      }
+      userModel.findByUsername(form.username, function (err, sameName) {
+        if (err) {
+          return next(err);
+        }
+        if (sameName) {
+          errors.username = '用户名已被注册';
+          return fail();
+        }
+        bcrypt.hash(password, BCRYPT_ROUNDS, function (err, hash) {
+          if (err) {
+            return next(err);
+          }
+          userModel.create({
+            studentNo: form.studentNo,
+            username: form.username,
+            passwordHash: hash,
+            nickname: form.nickname
+          }, function (err) {
+            // 两人同时提交时，由唯一约束兜底
+            if (err && err.code === 'ER_DUP_ENTRY') {
+              if (err.message.indexOf('student_no') !== -1) {
+                errors.studentNo = '该学号已注册';
+              } else {
+                errors.username = '用户名已被注册';
+              }
+              return fail();
+            }
+            if (err) {
+              return next(err);
+            }
+            req.flash('success', '注册成功，请登录');
+            res.redirect('/login');
+          });
+        });
+      });
+    });
+  });
+}
+
+function showLogin(req, res) {
+  if (req.user) {
+    return res.redirect('/');
+  }
+  res.render('login', {
+    title: '登录',
+    error: null,
+    username: '',
+    next: validate.safeNext(req.query.next)
+  });
+}
+
+function login(req, res, next) {
+  var username = validate.str(req.body.username);
+  var password = typeof req.body.password === 'string' ? req.body.password : '';
+  var nextUrl = validate.safeNext(req.body.next);
+
+  function fail(message) {
+    res.render('login', { title: '登录', error: message, username: username, next: nextUrl });
+  }
+
+  if (!username || !password) {
+    return fail('请输入用户名和密码');
+  }
+
+  userModel.findByUsername(username, function (err, user) {
+    if (err) {
+      return next(err);
+    }
+    if (!user) {
+      return fail('用户名或密码错误');
+    }
+    bcrypt.compare(password, user.password_hash, function (err, ok) {
+      if (err) {
+        return next(err);
+      }
+      if (!ok) {
+        return fail('用户名或密码错误');
+      }
+      if (user.status === CONSTANTS.USER_STATUS.BANNED) {
+        return fail('账号已被封禁，原因：' + (user.ban_reason || '违反平台规定'));
+      }
+      // 登录成功后换一个新的 session id，防止会话固定攻击
+      req.session.regenerate(function (err) {
+        if (err) {
+          return next(err);
+        }
+        req.session.userId = user.id;
+        res.redirect(nextUrl);
+      });
+    });
+  });
+}
+
+function logout(req, res, next) {
+  req.session.destroy(function (err) {
+    if (err) {
+      return next(err);
+    }
+    res.clearCookie('connect.sid');
+    res.redirect('/');
+  });
+}
+
+// F10 个人主页
+function home(req, res, next) {
+  var id = validate.toId(req.params.id);
+  userModel.findById(id, function (err, user) {
+    if (err) {
+      return next(err);
+    }
+    if (!user || user.role === CONSTANTS.ROLE.ADMIN) {
+      return res.status(404).render('404');
+    }
+    var banned = user.status === CONSTANTS.USER_STATUS.BANNED;
+    if (banned && !auth.isAdmin(req.user)) {
+      return res.render('user-home', { title: user.nickname, profile: user, banned: true, items: [], soldCount: 0 });
+    }
+    itemModel.listPublicByUser(user.id, function (err, items) {
+      if (err) {
+        return next(err);
+      }
+      itemModel.countSoldByUser(user.id, function (err, soldCount) {
+        if (err) {
+          return next(err);
+        }
+        res.render('user-home', {
+          title: user.nickname,
+          profile: user,
+          banned: banned,
+          items: items,
+          soldCount: soldCount
+        });
+      });
+    });
+  });
+}
+
+module.exports = {
+  showRegister: showRegister,
+  register: register,
+  showLogin: showLogin,
+  login: login,
+  logout: logout,
+  home: home
+};

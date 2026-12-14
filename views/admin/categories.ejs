@@ -1,0 +1,44 @@
+<%- include('../partials/header') %>
+<%- include('../partials/admin-nav', { active: 'categories' }) %>
+
+<h1>分类管理</h1>
+<% if (error) { %><div class="flash flash-error"><%= error %></div><% } %>
+
+<form method="post" action="/admin/categories" class="admin-inline-form">
+  <input type="text" name="name" value="<%= form.name || '' %>" maxlength="10" placeholder="新分类名称（1–10 字）">
+  <input type="number" name="sortOrder" value="<%= form.sortOrder || '' %>" min="0" max="999" placeholder="排序号 0–999">
+  <button type="submit" class="btn btn-primary">新增分类</button>
+</form>
+
+<table class="table">
+  <thead>
+    <tr><th>名称</th><th>排序号</th><th>状态</th><th>商品数</th><th>操作</th></tr>
+  </thead>
+  <tbody>
+    <% categories.forEach(function (c) {
+         var editing = editForm && editForm.id === c.id; %>
+      <tr class="<%= c.is_enabled ? '' : 'row-disabled' %>">
+        <td colspan="2">
+          <form method="post" action="/admin/categories/<%= c.id %>/edit" class="admin-inline-form">
+            <input type="text" name="name" value="<%= editing ? editForm.name : c.name %>" maxlength="10">
+            <input type="number" name="sortOrder" value="<%= editing ? editForm.sortOrder : c.sort_order %>" min="0" max="999">
+            <button type="submit" class="btn btn-small">保存</button>
+          </form>
+        </td>
+        <td><%= c.is_enabled ? '启用' : '停用' %></td>
+        <td><%= c.item_count %></td>
+        <td class="nowrap">
+          <form method="post" action="/admin/categories/<%= c.id %>/toggle" class="inline-form">
+            <button type="submit" class="btn btn-small"><%= c.is_enabled ? '停用' : '启用' %></button>
+          </form>
+          <form method="post" action="/admin/categories/<%= c.id %>/delete" class="inline-form" onsubmit="return confirm('确定删除这个分类吗？');">
+            <button type="submit" class="btn btn-small btn-danger">删除</button>
+          </form>
+        </td>
+      </tr>
+    <% }); %>
+  </tbody>
+</table>
+<p class="muted">停用后，首页和发布页不再显示这个分类，已有商品不受影响。下面还有商品的分类不能删除，只能停用。</p>
+
+<%- include('../partials/footer') %>

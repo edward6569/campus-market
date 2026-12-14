@@ -1,0 +1,36 @@
+<%- include('partials/header') %>
+
+<div class="chat-head">
+  <a href="/chats" class="muted">← 我的私信</a>
+  <h1>与 <%= otherName %> 的私信</h1>
+  <a class="chat-item" href="/items/<%= chat.item_id %>">
+    <img src="<%= imageSrc(chat.image_url) %>" alt="" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+    <span><%= chat.item_title %></span>
+    <span class="price"><%= priceText(chat.price) %></span>
+    <% if (chat.item_status !== 1) { %><span class="status-pill status-<%= chat.item_status %>"><%= statusText(chat.item_status) %></span><% } %>
+  </a>
+</div>
+
+<div class="chat-box">
+  <% if (messages.length === 0) { %>
+    <p class="muted center">还没有消息，打个招呼吧</p>
+  <% } %>
+  <% messages.forEach(function (m) { %>
+    <div class="bubble-row <%= m.sender_id === currentUser.id ? 'mine' : '' %>">
+      <div class="bubble">
+        <div class="bubble-text"><%= m.content %></div>
+        <div class="bubble-time"><%= m.nickname %> · <%= timeText(m.created_at) %></div>
+      </div>
+    </div>
+  <% }); %>
+  <div id="bottom"></div>
+</div>
+
+<form method="post" action="/chats/<%= chat.id %>/messages" class="chat-form">
+  <% if (error) { %><span class="field-error"><%= error %></span><% } %>
+  <textarea name="content" rows="2" maxlength="500" placeholder="输入消息（1–500 字），约个时间地点当面交易吧" required><%= draft %></textarea>
+  <button type="submit" class="btn btn-primary">发送</button>
+</form>
+<p class="muted center">新消息需要刷新页面查看</p>
+
+<%- include('partials/footer') %>

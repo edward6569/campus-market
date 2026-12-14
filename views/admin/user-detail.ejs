@@ -1,0 +1,68 @@
+<%- include('../partials/header') %>
+<%- include('../partials/admin-nav', { active: 'users' }) %>
+
+<a href="/admin/users" class="muted">← 用户列表</a>
+<h1><%= profile.nickname %>（<%= profile.username %>）</h1>
+
+<dl class="detail-meta">
+  <dt>学号</dt><dd><%= profile.student_no %></dd>
+  <dt>姓名</dt><dd><%= profile.real_name %></dd>
+  <dt>注册时间</dt><dd><%= timeText(profile.created_at) %></dd>
+  <dt>账号状态</dt>
+  <dd>
+    <% if (profile.status === 0) { %>
+      <span class="status-pill status-4">已封禁</span> <%= timeText(profile.banned_at) %>，原因：<%= profile.ban_reason %>
+    <% } else { %>
+      正常
+    <% } %>
+  </dd>
+</dl>
+
+<% if (profile.status === 0) { %>
+  <form method="post" action="/admin/users/<%= profile.id %>/unban" class="inline-form">
+    <button type="submit" class="btn">解封</button>
+  </form>
+<% } else { %>
+  <form method="post" action="/admin/users/<%= profile.id %>/ban" class="reason-form">
+    <input type="text" name="reason" maxlength="100" placeholder="封禁原因（2–100 字）" required>
+    <button type="submit" class="btn btn-danger">封禁</button>
+  </form>
+<% } %>
+
+<h2>发布的商品（<%= items.length %>）</h2>
+<% if (items.length === 0) { %>
+  <div class="empty">该用户还没有发布商品</div>
+<% } else { %>
+  <table class="table">
+    <thead><tr><th>标题</th><th>价格</th><th>状态</th><th>发布时间</th><th>操作</th></tr></thead>
+    <tbody>
+      <% items.forEach(function (item) { %>
+        <tr>
+          <td><a href="/items/<%= item.id %>"><%= item.title %></a></td>
+          <td><%= priceText(item.price) %></td>
+          <td>
+            <span class="status-pill status-<%= item.status %>"><%= statusText(item.status) %></span>
+            <% if (item.status === 4) { %><div class="muted"><%= item.takedown_reason %></div><% } %>
+          </td>
+          <td><%= timeText(item.created_at) %></td>
+          <td>
+            <% if (item.status === 1 || item.status === 3) { %>
+              <form method="post" action="/admin/items/<%= item.id %>/takedown" class="reason-form">
+                <input type="hidden" name="back" value="/admin/users/<%= profile.id %>">
+                <input type="text" name="reason" maxlength="100" placeholder="下架原因" required>
+                <button type="submit" class="btn btn-small btn-danger">违规下架</button>
+              </form>
+            <% } else if (item.status === 4) { %>
+              <form method="post" action="/admin/items/<%= item.id %>/restore" class="inline-form">
+                <input type="hidden" name="back" value="/admin/users/<%= profile.id %>">
+                <button type="submit" class="btn btn-small">恢复</button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+<% } %>
+
+<%- include('../partials/footer') %>

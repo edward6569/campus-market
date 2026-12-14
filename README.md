@@ -1,6 +1,6 @@
 # 校园闲置集市（闲鱼校园版）
 
-《后端开发技术》课程综合实训项目：基于 Node.js + Express + EJS + MySQL 的校园二手交易平台。
+《后端开发技术》课程综合实训项目：基于 Node.js + Express + EJS + MySQL 的校园二手交易平台。只面向本校学生（注册时核对在校学生名单），支持发布闲置、搜索、想要、公开留言、私信，以及管理后台的分类管理、用户管理、违规下架和封禁。页面同时适配电脑和手机浏览器。
 
 ## 交付材料
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | M1 | [需求分析文档](M1-需求分析文档.md) | V1.0 定稿，客户已确认 |
 | M2 | [概要设计文档](M2-概要设计文档.md)、[建库脚本](sql/schema.sql) | V1.0，schema.sql 已在 MySQL 8.4 上执行通过 |
-| M3 | 源码、AI 使用说明、代码审查记录 | 未开始 |
+| M3 | 源码、[演示数据](sql/seed.sql)、[冒烟测试](tests/smoke.js) | 源码完成，F1–F16 冒烟测试 175 项全部通过；AI 使用说明、代码审查记录待补 |
 | M4 | 测试用例表与执行记录 | 未开始 |
 | M5 | 答辩 PPT | 未开始 |
 
@@ -26,12 +26,59 @@ GRANT ALL PRIVILEGES ON campus_market.* TO 'campus'@'localhost';
 
 然后把 `.env.example` 复制为 `.env`，填写上面的密码和一串随机的 `SESSION_SECRET`。
 
-## 启动方式
-
-源码完成后补充：`npm install`、`npm run initdb`、`npm start` 三步启动。
-
-在源码完成前，可以先手动建库：
+## 三步启动
 
 ```
-mysql -u campus -p < sql/schema.sql
+npm install
+npm run initdb
+npm start
 ```
+
+浏览器打开 http://localhost:3000 。`npm run initdb` 会**删除并重建** `campus_market` 数据库，再写入演示数据，可以随时用它恢复到初始状态。
+
+## 演示账号
+
+所有演示账号的密码都是 `123456`。
+
+| 用户名 | 昵称 | 身份 | 说明 |
+|---|---|---|---|
+| admin | 平台管理员 | 管理员 | 进入“管理后台” |
+| zhangsan | 小张学长 | 普通用户 | 有 2 条未读私信 |
+| lisi | 李同学 | 普通用户 | 与 zhangsan 互相操作，可演示越权返回 403 |
+| wangwu | 五五开 | 普通用户 | 有一件违规下架的商品 |
+| zhaoliu | 六六 | 已封禁 | 登录时显示封禁原因 |
+
+现场演示注册：在校学生名单里 `2023001005 孙七` 到 `2023001012 何小美` 还没有注册，可以用来演示学生认证注册（完整名单见 [sql/seed.sql](sql/seed.sql)）。
+
+## 冒烟测试
+
+服务启动后，另开一个终端执行：
+
+```
+npm run test:smoke
+```
+
+脚本按 F1–F16 和各条非功能需求逐项检查（175 项），会修改数据库，测完执行一次 `npm run initdb` 恢复演示数据。
+
+## 目录结构
+
+```
+app.js            入口：中间件、路由挂载、404 与错误处理
+config/db.js      mysql2 连接池（含事务工具）
+middlewares/      loadUser（每次请求核对封禁）、requireLogin、requireMember、requireAdmin
+routes/           路径 → 控制器（/items/publish、/items/my 写在 /items/:id 之前）
+controllers/      取参数、校验、核对归属、渲染页面或跳转
+models/           SQL，全部使用 ? 占位符
+utils/            表单校验、常量、模板格式化函数
+views/            EJS 模板（admin/ 为管理后台）
+public/           响应式样式、默认商品图
+sql/              schema.sql 建库、seed.sql 演示数据
+scripts/initdb.js npm run initdb
+tests/smoke.js    冒烟测试
+```
+
+## 写法约定
+
+- 变量用 `var`，函数用 `function`，遍历用 `forEach`，不用箭头函数
+- SQL 一律用 `?` 占位符传参，不把用户输入拼进 SQL 字符串
+- 密码用 bcryptjs 加密后入库；数据库账号密码写在 `.env`，不提交到 git

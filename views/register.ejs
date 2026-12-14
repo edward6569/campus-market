@@ -1,0 +1,36 @@
+<%- include('partials/header') %>
+
+<div class="form-page narrow">
+  <h1>注册</h1>
+  <p class="muted">仅限本校在校学生，学号和姓名需与学校名单一致。</p>
+  <form method="post" action="/register" class="form" novalidate>
+    <label>学号
+      <input type="text" name="studentNo" value="<%= form.studentNo || '' %>" maxlength="20" autocomplete="off">
+      <% if (errors.studentNo) { %><span class="field-error"><%= errors.studentNo %></span><% } %>
+    </label>
+    <label>真实姓名
+      <input type="text" name="realName" value="<%= form.realName || '' %>" maxlength="20" autocomplete="name">
+      <% if (errors.realName) { %><span class="field-error"><%= errors.realName %></span><% } %>
+    </label>
+    <label>用户名
+      <input type="text" name="username" value="<%= form.username || '' %>" maxlength="20" autocomplete="username" placeholder="4–20 位字母、数字、下划线">
+      <% if (errors.username) { %><span class="field-error"><%= errors.username %></span><% } %>
+    </label>
+    <label>昵称
+      <input type="text" name="nickname" value="<%= form.nickname || '' %>" maxlength="12" placeholder="1–12 个字，显示给其他同学">
+      <% if (errors.nickname) { %><span class="field-error"><%= errors.nickname %></span><% } %>
+    </label>
+    <label>密码
+      <input type="password" name="password" maxlength="20" autocomplete="new-password" placeholder="6–20 位">
+      <% if (errors.password) { %><span class="field-error"><%= errors.password %></span><% } %>
+    </label>
+    <label>确认密码
+      <input type="password" name="password2" maxlength="20" autocomplete="new-password">
+      <% if (errors.password2) { %><span class="field-error"><%= errors.password2 %></span><% } %>
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">注册</button>
+    <p class="muted center">已有账号？<a href="/login">去登录</a></p>
+  </form>
+</div>
+
+<%- include('partials/footer') %>

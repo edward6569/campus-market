@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#fff6cc"/>
+  <g fill="none" stroke="#e0b800" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M120 150 h160 l-14 150 h-132 z"/>
+    <path d="M160 150 v-18 a40 40 0 0 1 80 0 v18"/>
+  </g>
+  <text x="200" y="345" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="26" fill="#b89600" text-anchor="middle">暂无图片</text>
+</svg>

@@ -1,0 +1,15 @@
+<a class="card" href="/items/<%= item.id %>">
+  <div class="card-img">
+    <img src="<%= imageSrc(item.image_url) %>" alt="<%= item.title %>" loading="lazy" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+    <% if (item.status !== 1) { %><span class="card-status status-<%= item.status %>"><%= statusText(item.status) %></span><% } %>
+  </div>
+  <div class="card-body">
+    <div class="card-title"><%= item.title %></div>
+    <div class="card-price <%= Number(item.price) === 0 ? 'free' : '' %>"><%= priceText(item.price) %></div>
+    <div class="card-meta">
+      <span class="tag"><%= conditionText(item.condition_level) %></span>
+      <span><%= item.fav_count %> 人想要</span>
+    </div>
+    <div class="card-seller"><%= item.nickname %></div>
+  </div>
+</a>
