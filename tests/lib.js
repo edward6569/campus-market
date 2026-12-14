@@ -45,14 +45,14 @@ Client.prototype.post = function (url, form) {
   return this.req('POST', url, form || {});
 };
 
-// 以 multipart/form-data 提交（带图片的发布、编辑表单）；file 为 { buf, type, name }，不传则不带文件
+// 以 multipart/form-data 提交（带图片的发布、编辑表单、名单导入）；file 为 { buf, type, name, field }，field 默认 image；不传则不带文件
 Client.prototype.upload = async function (url, fields, file) {
   var fd = new FormData();
   Object.keys(fields || {}).forEach(function (k) {
     fd.append(k, fields[k]);
   });
   if (file) {
-    fd.append('image', new Blob([file.buf], { type: file.type }), file.name);
+    fd.append(file.field || 'image', new Blob([file.buf], { type: file.type }), file.name);
   }
   var opts = { method: 'POST', redirect: 'manual', headers: {}, body: fd };
   if (this.cookie) {

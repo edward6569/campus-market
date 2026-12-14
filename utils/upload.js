@@ -75,9 +75,31 @@ function remove(url) {
   }
 }
 
+// F17 名单文件：只放内存，不落盘，最大 2MB
+var rosterParser = multer({
+  storage: multer.memoryStorage(),
+  // 浏览器按 UTF-8 发送中文文件名（如“25级计应2年1班.xls”），操作记录里要显示原文件名
+  defParamCharset: 'utf8',
+  limits: { fileSize: MAX_SIZE, files: 1, fields: 5 }
+}).single('file');
+
+function rosterFile(req, res, next) {
+  rosterParser(req, res, function (err) {
+    if (!err) {
+      return next();
+    }
+    if (err instanceof multer.MulterError) {
+      req.uploadError = err.code === 'LIMIT_FILE_SIZE' ? '名单文件不能超过 2MB' : '只能上传一个名单文件';
+      return next();
+    }
+    next(err);
+  });
+}
+
 module.exports = {
   UPLOAD_DIR: UPLOAD_DIR,
   itemImage: itemImage,
+  rosterFile: rosterFile,
   detectType: detectType,
   check: check,
   save: save,

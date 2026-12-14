@@ -3225,6 +3225,119 @@
     "source": "需求 F16“在用户列表或用户详情里”"
   },
   {
+    "id": "T-F17-01",
+    "feature": "F17 学生名单管理",
+    "title": "管理员打开学生名单页，显示人数统计和注册情况",
+    "type": "正常",
+    "route": "A14 GET /admin/students",
+    "precondition": "admin 已登录；演示数据",
+    "steps": [
+      "admin 打开 /admin/students"
+    ],
+    "expected": "200；后台导航“学生名单”为当前页；显示名单总人数、已注册人数（与数据库一致）；2023001001 张三显示 zhangsan 并链接 /admin/users/2；zhaoliu 标“已封禁”；孙七显示“未注册”；导入表单为 multipart，文件字段 file，只接受 .xls/.xlsx/.csv",
+    "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-02",
+    "feature": "F17 学生名单管理",
+    "title": "导入教务系统样式的 .xlsx，跳过标题行和备注行",
+    "type": "正常",
+    "route": "A15 POST /admin/students/import、A14 GET /admin/students",
+    "precondition": "admin 已登录",
+    "steps": [
+      "生成含标题行、空行、表头（序号/学号/姓名/性别）、3 名学生（学号为 12 位数字单元格）、备注行的 xlsx，文件名为中文",
+      "选择该文件导入"
+    ],
+    "expected": "302 /admin/students，提示“导入完成：名单共 3 人，新增 3 人，已存在（更新姓名）0 人”；students 多 3 条，12 位学号原样保存；admin_logs 多一条 import 记录（admin_id 1、target_type student、target_id 0、原因含中文文件名和人数）；data/students.local.csv 含新学生",
+    "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-03",
+    "feature": "F17 学生名单管理",
+    "title": "导入 .xls：已存在的学号只更新姓名，已注册账号不受影响",
+    "type": "正常",
+    "route": "A15 POST /admin/students/import",
+    "precondition": "T-F17-02 已导入；2023001001 已被 zhangsan 注册",
+    "steps": [
+      "生成 Excel 97-2003（.xls）名单：一个已导入的学号改名、一个已注册学号改名",
+      "导入",
+      "用 zhangsan 登录"
+    ],
+    "expected": "提示“新增 0 人，已存在（更新姓名）2 人”；students 人数不变，姓名已更新；zhangsan 仍绑定该学号并能正常登录",
+    "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-04",
+    "feature": "F17 学生名单管理",
+    "title": "导入 GBK 和 UTF-8（带 BOM）的 CSV",
+    "type": "正常",
+    "route": "A15 POST /admin/students/import",
+    "precondition": "admin 已登录",
+    "steps": [
+      "导入 GBK 编码的 CSV（1 名学生）",
+      "导入 UTF-8 带 BOM 的 CSV：1 名有效学生（姓名带空格）和 1 行学号不是数字的无效行"
+    ],
+    "expected": "GBK：新增 1 人，中文姓名正确；UTF-8：提示新增 1 人并说明“跳过 1 行（第 3 行）”，姓名中的空格被去掉；students 共多 2 人",
+    "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-05",
+    "feature": "F17 学生名单管理",
+    "title": "导入的学生可以注册，名单页随即显示已注册",
+    "type": "正常",
+    "route": "R03 POST /register、A14 GET /admin/students",
+    "precondition": "T-F17-02 已导入 202599000002 钱二",
+    "steps": [
+      "游客用 202599000002 / 钱二 注册",
+      "用 202599000003 / 错误姓名注册",
+      "admin 搜索 202599000002"
+    ],
+    "expected": "第一次 302 /login 注册成功；姓名不符时提示“学号与姓名不匹配”；名单页该学号显示用户名 qianer01",
+    "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-06",
+    "feature": "F17 学生名单管理",
+    "title": "按学号或姓名搜索，% 不作通配符",
+    "type": "正常",
+    "route": "A14 GET /admin/students",
+    "precondition": "已导入 5 名测试学生",
+    "steps": [
+      "搜索“钱多”",
+      "搜索学号前缀 2025990000",
+      "搜索 %"
+    ],
+    "expected": "“钱多”只出现钱多多；学号前缀出现 5 名测试学生；搜索 % 提示“没有找到相关学生”，搜索框保留 %",
+    "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-07",
+    "feature": "F17 学生名单管理",
+    "title": "名单文件有问题时不导入",
+    "type": "异常",
+    "route": "A15 POST /admin/students/import",
+    "precondition": "admin 已登录",
+    "steps": [
+      "依次提交：不选文件、.txt 文件、没有“学号”“姓名”列的 CSV、只有表头没有有效学生的 CSV、超过 2MB 的文件、损坏的 xlsx"
+    ],
+    "expected": "每次都 302 跳回名单页（不出现 500），分别提示“请选择名单文件”“只支持 .xls、.xlsx、.csv 格式的名单文件”“名单里没有找到“学号”和“姓名”两列”“名单里没有找到有效的学生…”“名单文件不能超过 2MB”“无法读取该文件…”；students 人数不变，不写操作记录",
+    "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-08",
+    "feature": "F17 学生名单管理",
+    "title": "只有管理员能查看和导入名单",
+    "type": "异常",
+    "route": "A14 GET /admin/students、A15 POST /admin/students/import",
+    "precondition": "zhangsan 已登录；游客",
+    "steps": [
+      "zhangsan 打开名单页、提交导入",
+      "游客打开名单页、提交导入"
+    ],
+    "expected": "普通用户两次都是 403；游客跳到 /login?next=%2Fadmin%2Fstudents；students 人数不变，越权提交的学号没有写入",
+    "source": "需求 F17（V1.2）"
+  },
+  {
     "id": "T-NF2-01",
     "feature": "NF2 参数化 SQL",
     "title": "含单引号的正常文本原样保存并能被搜索到",

@@ -230,3 +230,12 @@ textarea { resize: vertical; }
 .row-disabled td { color: var(--muted); background: #fbfbfb; }
 
 .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px 0 28px; }
+
+/* 后台：学生名单导入 */
+.hint { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.admin-panel { background: #fff; border-radius: var(--radius); padding: 4px 16px 12px; margin: 12px 0 16px; }
+.admin-panel h2 { margin-top: 12px; }
+.roster-form { align-items: center; }
+.roster-choose { position: relative; cursor: pointer; }
+.roster-choose input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.roster-choose:focus-within { outline: 2px solid var(--brand); }

@@ -4,6 +4,8 @@ var categoryModel = require('../models/categoryModel');
 var userModel = require('../models/userModel');
 var itemModel = require('../models/itemModel');
 var adminLogModel = require('../models/adminLogModel');
+var studentModel = require('../models/studentModel');
+var roster = require('../utils/roster');
 var validate = require('../utils/validate');
 var CONSTANTS = require('../utils/constants');
 
@@ -127,6 +129,76 @@ function deleteCategory(req, res, next) {
       req.flash('success', '分类已删除');
     }
     res.redirect('/admin/categories');
+  });
+}
+
+// ---------- F17 学生名单 ----------
+
+function students(req, res, next) {
+  var q = validate.str(req.query.q).slice(0, 20);
+  studentModel.stats(function (err, stat) {
+    if (err) {
+      return next(err);
+    }
+    studentModel.search(q, function (err, list) {
+      if (err) {
+        return next(err);
+      }
+      res.render('admin/students', { title: '学生名单', students: list, stat: stat, q: q, limit: studentModel.LIST_LIMIT });
+    });
+  });
+}
+
+// 上传教务系统导出的名单（xls / xlsx / csv），写入名单并记录操作
+function importStudents(req, res, next) {
+  function fail(message) {
+    req.flash('error', message);
+    res.redirect('/admin/students');
+  }
+  if (req.uploadError) {
+    return fail(req.uploadError);
+  }
+  if (!req.file || !req.file.size) {
+    return fail('请选择名单文件');
+  }
+  var parsed;
+  try {
+    parsed = roster.extractStudents(roster.toRows(req.file.buffer, req.file.originalname));
+  } catch (e) {
+    return fail(e.message);
+  }
+  if (!parsed.students.length) {
+    return fail('名单里没有找到有效的学生（学号需为数字，姓名不能为空）');
+  }
+  var fileName = (req.file.originalname || '').slice(0, 40);
+  db.withTransaction(function (conn, done) {
+    studentModel.upsertMany(conn, parsed.students, function (err, added, updated) {
+      if (err) {
+        return done(err);
+      }
+      adminLogModel.create(conn, {
+        adminId: req.user.id, action: 'import', targetType: 'student', targetId: 0,
+        reason: ('导入名单 ' + fileName + '：新增 ' + added + '，更新 ' + updated).slice(0, 100)
+      }, function (err) {
+        done(err, { added: added, updated: updated });
+      });
+    });
+  }, function (err, result) {
+    if (err) {
+      return next(err);
+    }
+    // 保存一份到 data/students.local.csv，npm run initdb 重建数据库后自动导回
+    try {
+      roster.saveLocal(parsed.students);
+    } catch (e) {
+      console.error(e);
+    }
+    var msg = '导入完成：名单共 ' + parsed.students.length + ' 人，新增 ' + result.added + ' 人，已存在（更新姓名）' + result.updated + ' 人';
+    if (parsed.skipped.length) {
+      msg += '；跳过 ' + parsed.skipped.length + ' 行（' + parsed.skipped.slice(0, 5).join('、') + (parsed.skipped.length > 5 ? ' 等' : '') + '）';
+    }
+    req.flash('success', msg);
+    res.redirect('/admin/students');
   });
 }
 
@@ -330,6 +402,8 @@ function restore(req, res, next) {
 }
 
 module.exports = {
+  students: students,
+  importStudents: importStudents,
   categories: categories,
   createCategory: createCategory,
   updateCategory: updateCategory,

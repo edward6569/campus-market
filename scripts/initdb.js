@@ -31,12 +31,12 @@ function clearUploads() {
 
 // 用 npm run import-students 导入过的真实名单（data/students.local.csv，不提交）在重建后自动导回
 function importLocalRoster(done) {
-  var roster = require('./import-students');
-  if (!fs.existsSync(roster.LOCAL_FILE)) {
+  var roster = require('../utils/roster');
+  var students = roster.readLocal();
+  if (!students.length) {
     return done();
   }
-  var students = roster.extractStudents(roster.parseCsv(roster.readCsv(roster.LOCAL_FILE))).students;
-  roster.importToDb(students, function (err, added) {
+  require('./import-students').importToDb(students, function (err, added) {
     if (err) {
       console.error('导入本地名单失败：' + err.message);
       process.exitCode = 1;
