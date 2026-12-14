@@ -52,6 +52,8 @@ main.container { min-height: calc(100vh - 140px); padding-bottom: 32px; }
   color: var(--ink); padding: 10px 4px; border-top: 1px solid rgba(0,0,0,.08); font-size: 15px; text-align: left;
 }
 .nav-user { font-weight: 600; }
+/* 当前所在页面的导航链接 */
+.nav a.active { font-weight: 700; background: rgba(0,0,0,.1); border-radius: 8px; }
 .badge {
   display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px;
   background: var(--danger); color: #fff; border-radius: 9px; font-size: 12px; line-height: 18px; text-align: center;
@@ -62,6 +64,8 @@ main.container { min-height: calc(100vh - 140px); padding-bottom: 32px; }
   .nav { display: flex; flex-direction: row; align-items: center; width: auto; margin-left: auto; padding: 0; gap: 4px; }
   .nav a, .nav .nav-user, .nav .link-button { border-top: 0; padding: 6px 10px; }
   .nav-publish { background: var(--ink); color: var(--brand) !important; border-radius: 18px; }
+  .nav a.active { border-radius: 18px; }
+  .nav a.nav-publish.active { background: var(--ink); box-shadow: 0 0 0 2px var(--brand), 0 0 0 4px var(--ink); }
 }
 
 /* ---------- 按钮与表单 ---------- */

@@ -101,7 +101,7 @@ module.exports = {
     r = await admin.get('/admin');
     ctx.check('T-F13-01', '访问 /admin 跳到分类管理页', r.line, '302 /admin/categories');
     page = (await admin.get('/')).text;
-    ctx.check('T-F13-01', '管理员导航栏有“管理后台”入口', has(page, '<a href="/admin">管理后台</a>'), true);
+    ctx.check('T-F13-01', '管理员导航栏有“管理后台”入口', /<a href="\/admin"(?: class="[^"]*")?>管理后台<\/a>/.test(page), true);
     ctx.check('T-F13-01', '普通用户导航栏没有“管理后台”入口', has((await A.get('/')).text, 'href="/admin"'), false);
     r = await admin.get('/admin/categories');
     ctx.check('T-F13-01', '分类管理页 200', r.status, 200);

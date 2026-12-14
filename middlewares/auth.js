@@ -5,6 +5,8 @@ var CONSTANTS = require('../utils/constants');
 
 // 一次性提示：上一个请求放进 session，这一个请求取出来显示
 function flash(req, res, next) {
+  // 顶部导航用来标出当前所在的页面
+  res.locals.currentPath = req.path;
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   req.flash = function (type, text) {

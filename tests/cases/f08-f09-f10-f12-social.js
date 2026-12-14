@@ -32,7 +32,7 @@ module.exports = {
 
     // 导航栏“私信”后面的未读数，没有红点时返回 '0'
     function navUnread(text) {
-      var m = text.match(/href="\/chats">私信(?:<span class="badge">(\d+)<\/span>)?<\/a>/);
+      var m = text.match(/href="\/chats" class="[^"]*">私信(?:<span class="badge">(\d+)<\/span>)?<\/a>/);
       if (!m) {
         return 'none';
       }

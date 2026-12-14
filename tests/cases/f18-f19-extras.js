@@ -117,7 +117,7 @@ async function runCases(ctx) {
   H = r.text;
   rows = favRows(H);
   ctx.check('T-F18-01', '页面 200', r.status, 200);
-  ctx.check('T-F18-01', '导航有“我的想要”', H, /<a href="\/favorites">我的想要<\/a>/);
+  ctx.check('T-F18-01', '导航有“我的想要”', H, /<a href="\/favorites" class="[^"]*">我的想要<\/a>/);
   ctx.check('T-F18-01', '五五开想要的 4 件都在（1、5、9、16）', rows.map(function (x) { return x.id; }).sort(function (a, b) { return a - b; }).join(','), '1,5,9,16');
   ctx.check('T-F18-01', '在售商品显示标题链接、价格、卖家', H, /href="\/items\/1" class="row-title">[^<]+<\/a>[\s\S]*?¥25[\s\S]*?卖家 小张学长/);
   ctx.check('T-F18-01', '数量与数据库一致', rows.length, Number(await ctx.q('SELECT COUNT(*) FROM favorites WHERE user_id = 4')));
@@ -179,6 +179,31 @@ async function runCases(ctx) {
   ctx.check('T-F17-10', '游客：跳登录', (await ctx.guest.post('/admin/students/delete', { studentNo: '2023001011' })).line, /^302 \/login/);
   ctx.check('T-F17-10', 'students 人数不变', Number(await ctx.q('SELECT COUNT(*) FROM students')), before);
   ctx.check('T-F17-10', '不写操作记录', await ctx.q('SELECT COUNT(*) FROM admin_logs'), logs0);
+
+  // T-NF8-16 顶部导航标出当前所在的页面（每页最多一个，进入其他页面后随之切换）
+  async function navActive(client, url) {
+    var html = (await client.get(url)).text;
+    var nav = (html.match(/<nav class="nav">([\s\S]*?)<\/nav>/) || [])[1] || '';
+    var hits = [];
+    var re = /<a href="[^"]*" class="[^"]*\bactive\b[^"]*">([^<]*)/g;
+    var m;
+    while ((m = re.exec(nav))) {
+      hits.push(m[1].trim());
+    }
+    return hits.join(',');
+  }
+  var navCases = [
+    [ctx.guest, '/', '首页'], [ctx.guest, '/?category=2', '首页'], [ctx.guest, '/login', '登录'], [ctx.guest, '/register', '注册'],
+    [ctx.guest, '/items/1', ''],
+    [ctx.A, '/', '首页'], [ctx.A, '/items/publish', '发布闲置'], [ctx.A, '/items/my', '我的发布'], [ctx.A, '/favorites', '我的想要'],
+    [ctx.A, '/chats', '私信'], [ctx.A, '/chats/1', '私信'], [ctx.A, '/users/2', '小张学长'], [ctx.A, '/users/3', ''], [ctx.A, '/items/1', ''],
+    [ctx.admin, '/admin/users', '管理后台'], [ctx.admin, '/admin/logs', '管理后台'], [ctx.admin, '/', '首页']
+  ];
+  for (var n = 0; n < navCases.length; n++) {
+    var who = navCases[n][0] === ctx.guest ? '游客' : (navCases[n][0] === ctx.admin ? 'admin' : 'zhangsan');
+    ctx.check('T-NF8-16', who + ' 打开 ' + navCases[n][1] + '：高亮“' + (navCases[n][2] || '无') + '”', await navActive(navCases[n][0], navCases[n][1]), navCases[n][2]);
+  }
+  ctx.check('T-NF8-16', '高亮样式：.nav a.active 有背景色和加粗', fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'css', 'style.css'), 'utf8'), /\.nav a\.active \{[^}]*background:[^}]*\}/);
 
   // T-R17-01 声明超大范围的 xlsx 不会耗尽内存：只读前 20000 行、50 列
   var wide = wideRangeXlsx(19999);

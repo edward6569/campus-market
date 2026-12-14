@@ -59,6 +59,7 @@ app.use(function (err, req, res, next) {
   // 请求体解析等发生在 loadUser 之前，补上导航需要的变量，避免渲染错误页时再次出错（M4 T-NF7-05）
   res.locals.currentUser = res.locals.currentUser || null;
   res.locals.unreadCount = res.locals.unreadCount || 0;
+  res.locals.currentPath = res.locals.currentPath || '';
   if (err instanceof URIError || err.status === 400 || err.status === 404) {
     return res.status(404).render('404');
   }

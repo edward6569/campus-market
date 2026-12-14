@@ -33,7 +33,7 @@ function fieldError(text) {
 }
 
 function navIsGuest(html) {
-  return /<a href="\/login">登录<\/a>/.test(html) && html.indexOf('action="/logout"') === -1;
+  return /<a href="\/login"(?: class="[^"]*")?>登录<\/a>/.test(html) && html.indexOf('action="/logout"') === -1;
 }
 
 module.exports = {
@@ -282,7 +282,7 @@ module.exports = {
     ctx.check('T-F4-02', '导航栏显示昵称', page.text, /class="nav-user">小张学长<\/a>/);
     ctx.check('T-F4-02', '导航栏显示未读私信数 2', page.text, /私信<span class="badge">2<\/span>/);
     ctx.check('T-F4-02', '导航栏有“退出”、没有“登录”链接',
-      page.text.indexOf('action="/logout"') !== -1 && page.text.indexOf('<a href="/login">登录</a>') === -1, true);
+      page.text.indexOf('action="/logout"') !== -1 && !/<a href="\/login"(?: class="[^"]*")?>登录<\/a>/.test(page.text), true);
     ctx.check('T-F4-02', '登录状态保持：访问我的发布', (await c.get('/items/my')).status, 200);
 
     // T-F4-03 管理员用普通登录页登录，跳首页，导航有管理后台入口
@@ -290,7 +290,7 @@ module.exports = {
     r = await c.login('admin');
     ctx.check('T-F4-03', '管理员登录跳首页', r.line, '302 /');
     page = await c.get('/');
-    ctx.check('T-F4-03', '导航栏显示“管理后台”入口', page.text, /<a href="\/admin">管理后台<\/a>/);
+    ctx.check('T-F4-03', '导航栏显示“管理后台”入口', page.text, /<a href="\/admin"(?: class="[^"]*")?>管理后台<\/a>/);
 
     // T-F4-04 用户名不存在
     c = ctx.newClient('login-nouser');
@@ -361,7 +361,7 @@ module.exports = {
     ctx.check('T-F4-11', '退出跳首页', r.line, '302 /');
     page = await c.get('/');
     ctx.check('T-F4-11', '首页导航显示“登录”“注册”，无“退出”',
-      navIsGuest(page.text) && page.text.indexOf('<a href="/register">注册</a>') !== -1, true);
+      navIsGuest(page.text) && /<a href="\/register"(?: class="[^"]*")?>注册<\/a>/.test(page.text), true);
     ctx.check('T-F4-11', '首页不再显示昵称', page.text.indexOf('五五开</a>') === -1, true);
     r = await c.get('/items/my');
     ctx.check('T-F4-11', '访问我的发布跳登录页', r.line, '302 /login?next=%2Fitems%2Fmy');
@@ -454,7 +454,7 @@ module.exports = {
       ctx.check('T-NF8-14', guestPages[g] + ' 有折叠开关和“菜单”按钮',
         /<input type="checkbox" id="nav-toggle" class="nav-toggle">\s*<label for="nav-toggle" class="nav-toggle-label">菜单<\/label>/.test(r.text), true);
       ctx.check('T-NF8-14', guestPages[g] + ' 折叠导航 .nav 中有“登录”“注册”',
-        /<nav class="nav">[\s\S]*<a href="\/login">登录<\/a>\s*<a href="\/register">注册<\/a>[\s\S]*<\/nav>/.test(r.text), true);
+        /<nav class="nav">[\s\S]*<a href="\/login"(?: class="[^"]*")?>登录<\/a>\s*<a href="\/register"(?: class="[^"]*")?>注册<\/a>[\s\S]*<\/nav>/.test(r.text), true);
     }
     ctx.check('T-NF8-14', '样式：手机上 .nav 默认隐藏', css, /\.nav \{ display: none;/);
     ctx.check('T-NF8-14', '样式：勾选菜单后展开', css, /\.nav-toggle:checked ~ \.nav \{ display: flex; \}/);
