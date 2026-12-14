@@ -1,7 +1,13 @@
 // 登录相关中间件（NF4、NF11）
 var userModel = require('../models/userModel');
 var chatModel = require('../models/chatModel');
+var crypto = require('crypto');
 var CONSTANTS = require('../utils/constants');
+
+// 密码指纹（F21）：登录时记在 session 里；改密码后散列值变化，其他设备上的旧登录随之失效
+function passwordTag(hash) {
+  return crypto.createHash('sha256').update(String(hash)).digest('hex').slice(0, 16);
+}
 
 // 一次性提示：上一个请求放进 session，这一个请求取出来显示
 function flash(req, res, next) {
@@ -30,6 +36,12 @@ function loadUser(req, res, next) {
     if (!user) {
       delete req.session.userId;
       return next();
+    }
+    if (req.session.pwdTag !== passwordTag(user.password_hash)) {
+      delete req.session.userId;
+      delete req.session.pwdTag;
+      req.flash('error', '密码已修改，请重新登录');
+      return res.redirect('/login');
     }
     if (user.status === CONSTANTS.USER_STATUS.BANNED) {
       delete req.session.userId;
@@ -88,6 +100,7 @@ function requireAdmin(req, res, next) {
 }
 
 module.exports = {
+  passwordTag: passwordTag,
   flash: flash,
   loadUser: loadUser,
   isAdmin: isAdmin,

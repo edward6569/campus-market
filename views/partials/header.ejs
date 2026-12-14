@@ -23,14 +23,14 @@
     <nav class="nav">
       <a href="/" class="<%= navOn('/') %>">首页</a>
       <% if (currentUser && currentUser.role === 1) { %>
-        <a href="/admin" class="<%= navOn('/admin', true) %>">管理后台</a>
+        <a href="/admin" class="<%= navOn('/admin', true) || navOn('/password') %>">管理后台</a>
         <span class="nav-user">管理员 <%= currentUser.nickname %></span>
       <% } else if (currentUser) { %>
         <a href="/items/publish" class="nav-publish<%= navOn('/items/publish') || navOn('/items') %>">发布闲置</a>
         <a href="/items/my" class="<%= navOn('/items/my') %>">我的发布</a>
         <a href="/favorites" class="<%= navOn('/favorites') %>">我的想要</a>
         <a href="/chats" class="<%= navOn('/chats', true) %>">私信<% if (unreadCount > 0) { %><span class="badge"><%= unreadCount %></span><% } %></a>
-        <a href="/users/<%= currentUser.id %>" class="nav-user<%= navOn('/users/' + currentUser.id) || navOn('/profile') %>"><%= currentUser.nickname %></a>
+        <a href="/users/<%= currentUser.id %>" class="nav-user<%= navOn('/users/' + currentUser.id) || navOn('/profile') || navOn('/password') %>"><%= currentUser.nickname %></a>
       <% } else { %>
         <a href="/login" class="<%= navOn('/login') %>">登录</a>
         <a href="/register" class="<%= navOn('/register') %>">注册</a>

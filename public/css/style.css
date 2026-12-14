@@ -208,7 +208,7 @@ img.avatar { display: block; background: var(--bg); }
 img.avatar-small { display: inline-block; }
 .avatar-large { width: 96px; height: 96px; font-size: 40px; }
 .profile-main { flex: 1; min-width: 0; }
-.profile-edit { flex-shrink: 0; }
+.profile-edit { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
 .seller-link { display: inline-flex; align-items: center; }
 
 /* ---------- 私信 ---------- */

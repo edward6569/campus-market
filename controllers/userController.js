@@ -1,4 +1,4 @@
-// 用户模块：F3 注册、F4 登录与退出、F10 个人主页、F20 修改资料
+// 用户模块：F3 注册、F4 登录与退出、F10 个人主页、F20 修改资料、F21 修改密码
 var bcrypt = require('bcryptjs');
 var studentModel = require('../models/studentModel');
 var userModel = require('../models/userModel');
@@ -159,6 +159,7 @@ function login(req, res, next) {
           return next(err);
         }
         req.session.userId = user.id;
+        req.session.pwdTag = auth.passwordTag(user.password_hash);
         res.redirect(nextUrl);
       });
     });
@@ -206,6 +207,62 @@ function home(req, res, next) {
           items: items,
           soldCount: soldCount
         });
+      });
+    });
+  });
+}
+
+// ---------- F21 修改密码 ----------
+
+function renderPassword(res, errors, status) {
+  res.status(status || 200).render('password', { title: '修改密码', errors: errors });
+}
+
+function showPassword(req, res) {
+  renderPassword(res, {});
+}
+
+function changePassword(req, res, next) {
+  // 密码不去空格，原样使用；出错时不回显任何密码
+  function field(name) {
+    return typeof req.body[name] === 'string' ? req.body[name] : '';
+  }
+  var oldPassword = field('oldPassword');
+  var newPassword = field('newPassword');
+  var newPassword2 = field('newPassword2');
+  var errors = {};
+  if (!oldPassword) {
+    errors.oldPassword = '请输入原密码';
+  }
+  if (newPassword.length < 6 || newPassword.length > 20) {
+    errors.newPassword = '新密码需要 6–20 位';
+  } else if (newPassword === oldPassword) {
+    errors.newPassword = '新密码不能与原密码相同';
+  } else if (newPassword !== newPassword2) {
+    errors.newPassword2 = '两次输入的新密码不一致';
+  }
+  if (validate.hasErrors(errors)) {
+    return renderPassword(res, errors, 400);
+  }
+  bcrypt.compare(oldPassword, req.user.password_hash, function (err, ok) {
+    if (err) {
+      return next(err);
+    }
+    if (!ok) {
+      return renderPassword(res, { oldPassword: '原密码不正确' }, 400);
+    }
+    bcrypt.hash(newPassword, BCRYPT_ROUNDS, function (err, hash) {
+      if (err) {
+        return next(err);
+      }
+      userModel.updatePassword(req.user.id, hash, function (err) {
+        if (err) {
+          return next(err);
+        }
+        // 当前这次登录换上新的指纹，继续有效；其他设备上的登录在下一次访问时退出
+        req.session.pwdTag = auth.passwordTag(hash);
+        req.flash('success', '密码已修改，其他设备上的登录已失效');
+        res.redirect(auth.isAdmin(req.user) ? '/admin' : '/users/' + req.user.id);
       });
     });
   });
@@ -262,6 +319,8 @@ function updateProfile(req, res, next) {
 }
 
 module.exports = {
+  showPassword: showPassword,
+  changePassword: changePassword,
   showProfile: showProfile,
   updateProfile: updateProfile,
   showRegister: showRegister,

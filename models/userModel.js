@@ -1,4 +1,4 @@
-// 用户（F3、F4、F10、F14、F16、F20）
+// 用户（F3、F4、F10、F14、F16、F20、F21）
 var db = require('../config/db');
 var validate = require('../utils/validate');
 
@@ -34,6 +34,11 @@ function create(user, callback) {
       callback(null, result.insertId);
     }
   );
+}
+
+// F21 修改密码
+function updatePassword(id, hash, callback) {
+  db.query('UPDATE users SET password_hash = ? WHERE id = ?', [hash, id], callback);
 }
 
 // F20 修改资料：只改本人的昵称和头像
@@ -98,6 +103,7 @@ function unban(conn, id, callback) {
 }
 
 module.exports = {
+  updatePassword: updatePassword,
   updateProfile: updateProfile,
   findById: findById,
   findByUsername: findByUsername,

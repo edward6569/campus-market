@@ -7,7 +7,10 @@
     <p class="muted">注册于 <%= timeText(profile.created_at).slice(0, 10) %><% if (!banned || (currentUser && currentUser.role === 1)) { %> · 已卖出 <%= soldCount %> 件<% } %></p>
   </div>
   <% if (currentUser && currentUser.id === profile.id) { %>
-    <a class="btn btn-small profile-edit" href="/profile">编辑资料</a>
+    <div class="profile-edit">
+      <a class="btn btn-small" href="/profile">编辑资料</a>
+      <a class="btn btn-small" href="/password">修改密码</a>
+    </div>
   <% } %>
 </div>
 

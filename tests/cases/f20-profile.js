@@ -17,7 +17,7 @@ module.exports = {
 
     // T-F20-01 打开修改资料页：从自己的主页进入，预先填好昵称
     H = (await ctx.A.get('/users/2')).text;
-    ctx.check('T-F20-01', '自己的主页有“编辑资料”按钮', H, /<a class="btn btn-small profile-edit" href="\/profile">编辑资料<\/a>/);
+    ctx.check('T-F20-01', '自己的主页有“编辑资料”按钮', H, /<div class="profile-edit">\s*<a class="btn btn-small" href="\/profile">编辑资料<\/a>/);
     ctx.check('T-F20-01', '别人的主页没有“编辑资料”按钮', /编辑资料/.test((await ctx.A.get('/users/3')).text), false);
     r = await ctx.A.get('/profile');
     H = r.text;
