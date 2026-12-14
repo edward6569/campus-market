@@ -8,6 +8,8 @@ var auth = require('../middlewares/auth');
 var CONSTANTS = require('../utils/constants');
 
 var BCRYPT_ROUNDS = 10;
+// 用户名不存在时也做一次同样耗时的比对，避免通过响应时间猜出哪些用户名已注册
+var DUMMY_HASH = bcrypt.hashSync('campus-market-dummy-password', BCRYPT_ROUNDS);
 
 function showRegister(req, res) {
   res.render('register', { title: '注册', form: {}, errors: {} });
@@ -136,7 +138,9 @@ function login(req, res, next) {
       return next(err);
     }
     if (!user) {
-      return fail('用户名或密码错误');
+      return bcrypt.compare(password, DUMMY_HASH, function () {
+        fail('用户名或密码错误');
+      });
     }
     bcrypt.compare(password, user.password_hash, function (err, ok) {
       if (err) {

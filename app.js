@@ -7,8 +7,15 @@ var session = require('express-session');
 var auth = require('./middlewares/auth');
 var viewHelpers = require('./utils/view-helpers');
 
+if (!process.env.SESSION_SECRET) {
+  console.error('缺少 SESSION_SECRET：请把 .env.example 复制为 .env 并填写一串随机字符');
+  process.exit(1);
+}
+
 var app = express();
 
+// 不在响应头里暴露使用的框架
+app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 Object.keys(viewHelpers).forEach(function (name) {
@@ -18,7 +25,7 @@ Object.keys(viewHelpers).forEach(function (name) {
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'change-me',
+  secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
   // 不设 maxAge：登录状态保持到退出或关闭浏览器（F4）
