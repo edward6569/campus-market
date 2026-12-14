@@ -1,0 +1,150 @@
+-- 校园闲置集市 建库脚本（MySQL 8）
+-- 对应《M2 概要设计文档》第 3 节
+-- 执行：mysql -u root -p < sql/schema.sql  或  npm run initdb
+
+DROP DATABASE IF EXISTS campus_market;
+CREATE DATABASE campus_market DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE campus_market;
+
+-- 在校学生名单（F3、NF5）
+CREATE TABLE students (
+  student_no  VARCHAR(20) NOT NULL COMMENT '学号',
+  real_name   VARCHAR(20) NOT NULL COMMENT '真实姓名',
+  created_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '导入时间',
+  PRIMARY KEY (student_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='在校学生名单';
+
+-- 用户（F3、F4、F10、F14、F16）
+CREATE TABLE users (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  student_no     VARCHAR(20)  NULL     COMMENT '学号，管理员为空；一个学号只能注册一个账号',
+  username       VARCHAR(20)  NOT NULL COMMENT '用户名，4-20 位字母数字下划线',
+  password_hash  CHAR(60)     NOT NULL COMMENT 'bcryptjs 散列',
+  nickname       VARCHAR(12)  NOT NULL COMMENT '昵称，可重复',
+  role           TINYINT      NOT NULL DEFAULT 0 COMMENT '0 普通用户，1 管理员',
+  status         TINYINT      NOT NULL DEFAULT 1 COMMENT '1 正常，0 封禁',
+  ban_reason     VARCHAR(100) NULL     COMMENT '封禁原因',
+  banned_at      DATETIME     NULL     COMMENT '封禁时间',
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '注册时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_users_username (username),
+  UNIQUE KEY uk_users_student_no (student_no),
+  CONSTRAINT fk_users_student FOREIGN KEY (student_no) REFERENCES students (student_no)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户';
+
+-- 分类（F1、F13）
+CREATE TABLE categories (
+  id          INT UNSIGNED      NOT NULL AUTO_INCREMENT,
+  name        VARCHAR(10)       NOT NULL COMMENT '分类名称',
+  sort_order  SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '0-999，越小越靠前',
+  is_enabled  TINYINT           NOT NULL DEFAULT 1 COMMENT '1 启用，0 停用',
+  created_at  DATETIME          NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_categories_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品分类';
+
+-- 商品（F1、F2、F5、F6、F7、F11、F15）
+CREATE TABLE items (
+  id               INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  user_id          INT UNSIGNED  NOT NULL COMMENT '发布人',
+  category_id      INT UNSIGNED  NOT NULL COMMENT '分类',
+  title            VARCHAR(30)   NOT NULL COMMENT '标题，2-30 字',
+  price            DECIMAL(7,2)  NOT NULL COMMENT '0-99999.99，0 表示免费送',
+  condition_level  TINYINT       NOT NULL COMMENT '1 全新，2 几乎全新，3 轻微使用痕迹，4 明显使用痕迹',
+  image_url        VARCHAR(255)  NULL     COMMENT '图片链接，为空时显示默认图',
+  description      VARCHAR(500)  NOT NULL COMMENT '描述，5-500 字',
+  status           TINYINT       NOT NULL DEFAULT 1 COMMENT '1 在售，2 已售出，3 已下架，4 违规下架',
+  takedown_reason  VARCHAR(100)  NULL     COMMENT '违规下架原因',
+  views            INT UNSIGNED  NOT NULL DEFAULT 0 COMMENT '浏览量',
+  created_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
+  updated_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_items_status_created (status, created_at),
+  KEY idx_items_category (category_id),
+  KEY idx_items_user (user_id),
+  CONSTRAINT fk_items_user FOREIGN KEY (user_id) REFERENCES users (id),
+  CONSTRAINT fk_items_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE RESTRICT,
+  CONSTRAINT ck_items_price CHECK (price >= 0),
+  CONSTRAINT ck_items_condition CHECK (condition_level BETWEEN 1 AND 4),
+  CONSTRAINT ck_items_status CHECK (status BETWEEN 1 AND 4)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品';
+
+-- 公开留言（F8）
+CREATE TABLE messages (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  item_id     INT UNSIGNED NOT NULL,
+  user_id     INT UNSIGNED NOT NULL COMMENT '留言人',
+  content     VARCHAR(200) NOT NULL COMMENT '1-200 字',
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_messages_item (item_id),
+  CONSTRAINT fk_messages_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
+  CONSTRAINT fk_messages_user FOREIGN KEY (user_id) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公开留言';
+
+-- 想要（F9），联合主键防止重复
+CREATE TABLE favorites (
+  user_id     INT UNSIGNED NOT NULL,
+  item_id     INT UNSIGNED NOT NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, item_id),
+  KEY idx_favorites_item (item_id),
+  CONSTRAINT fk_favorites_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_favorites_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='想要（收藏）';
+
+-- 私信对话（F12），同一买家对同一商品只有一个对话
+CREATE TABLE conversations (
+  id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  item_id          INT UNSIGNED NOT NULL COMMENT '关于哪件商品',
+  buyer_id         INT UNSIGNED NOT NULL COMMENT '发起私信的买家',
+  seller_id        INT UNSIGNED NOT NULL COMMENT '商品发布人',
+  buyer_unread     INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '买家未读数',
+  seller_unread    INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '卖家未读数',
+  last_message_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '最后一条消息时间',
+  created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_conversations_item_buyer (item_id, buyer_id),
+  KEY idx_conversations_buyer (buyer_id),
+  KEY idx_conversations_seller (seller_id),
+  CONSTRAINT fk_conversations_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
+  CONSTRAINT fk_conversations_buyer FOREIGN KEY (buyer_id) REFERENCES users (id),
+  CONSTRAINT fk_conversations_seller FOREIGN KEY (seller_id) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私信对话';
+
+-- 私信消息（F12）
+CREATE TABLE private_messages (
+  id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  conversation_id  INT UNSIGNED NOT NULL,
+  sender_id        INT UNSIGNED NOT NULL COMMENT '发送人',
+  content          VARCHAR(500) NOT NULL COMMENT '1-500 字',
+  created_at       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_pm_conversation (conversation_id),
+  CONSTRAINT fk_pm_conversation FOREIGN KEY (conversation_id) REFERENCES conversations (id) ON DELETE CASCADE,
+  CONSTRAINT fk_pm_sender FOREIGN KEY (sender_id) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私信消息';
+
+-- 管理员操作记录（NF10）
+CREATE TABLE admin_logs (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  admin_id     INT UNSIGNED NOT NULL COMMENT '操作的管理员',
+  action       VARCHAR(20)  NOT NULL COMMENT 'takedown、restore、ban、unban',
+  target_type  VARCHAR(10)  NOT NULL COMMENT 'item 或 user',
+  target_id    INT UNSIGNED NOT NULL COMMENT '商品 id 或用户 id',
+  reason       VARCHAR(100) NULL     COMMENT '下架或封禁原因',
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_admin_logs_target (target_type, target_id),
+  CONSTRAINT fk_admin_logs_admin FOREIGN KEY (admin_id) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='管理员操作记录';
+
+-- 初始分类（之后由管理员在后台维护，F13）
+INSERT INTO categories (name, sort_order) VALUES
+  ('教材书籍', 10),
+  ('数码电子', 20),
+  ('生活用品', 30),
+  ('服饰鞋包', 40),
+  ('运动户外', 50),
+  ('美妆个护', 60),
+  ('其他', 999);
