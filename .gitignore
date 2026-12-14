@@ -23,3 +23,6 @@ Thumbs.db
 .vscode/
 .idea/
 ~$*
+
+# 测试结果（retest-*.json 作为复测证据保留）
+tests/results/latest.json

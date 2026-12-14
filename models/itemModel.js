@@ -72,6 +72,15 @@ function listPublicByUser(userId, callback) {
   );
 }
 
+// F10：管理员查看被封禁用户的主页时，列出其在售商品（不看卖家状态）
+function listOnSaleByUser(userId, callback) {
+  db.query(
+    BASE_SELECT + 'WHERE i.user_id = ? AND i.status = 1' + ORDER_NEWEST,
+    [userId],
+    callback
+  );
+}
+
 function countSoldByUser(userId, callback) {
   db.query(
     'SELECT COUNT(*) AS n FROM items WHERE user_id = ? AND status = 2',
@@ -163,6 +172,7 @@ module.exports = {
   findById: findById,
   listByUser: listByUser,
   listPublicByUser: listPublicByUser,
+  listOnSaleByUser: listOnSaleByUser,
   countSoldByUser: countSoldByUser,
   create: create,
   update: update,

@@ -1,0 +1,4227 @@
+[
+  {
+    "id": "T-F1-01",
+    "feature": "F1 商品列表",
+    "title": "游客打开首页只显示在售且卖家未封禁的商品，按发布时间从新到旧",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "seed 数据；游客",
+    "steps": [
+      "游客 GET /",
+      "统计卡片数量与顺序",
+      "核对商品 3、10、6、14、15 不出现",
+      "查数据库商品 15 状态与卖家状态"
+    ],
+    "expected": "200；11 张卡片，顺序 1,16,2,4,7,11,13,8,5,9,12；不含已售出 3/10、已下架 6、违规下架 14、封禁卖家商品 15；数据库商品 15 status=1，卖家 status=0",
+    "source": "需求 F1；流程图首页查询条件"
+  },
+  {
+    "id": "T-F1-02",
+    "feature": "F1 商品列表",
+    "title": "分类导航只显示启用分类并按排序号排列",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "seed 数据；分类 8 停用",
+    "steps": [
+      "游客 GET /",
+      "提取 /?category=N 链接文字",
+      "检查“全部”选中"
+    ],
+    "expected": "导航为 教材书籍,数码电子,生活用品,服饰鞋包,运动户外,美妆个护,其他；无“票券卡券”；“全部”为 chip active",
+    "source": "需求 F1、M1 默认规则 6"
+  },
+  {
+    "id": "T-F1-03",
+    "feature": "F1 商品列表",
+    "title": "商品卡片显示图片、标题、价格、成色、卖家昵称、想要人数并链接详情",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "seed 数据",
+    "steps": [
+      "游客 GET /",
+      "取商品 1 与商品 5 的卡片 HTML 检查内容"
+    ],
+    "expected": "商品 1 卡片链接 /items/1，默认图 /img/default-item.svg，标题，¥25，轻微使用痕迹，小张学长，2 人想要；iPad 卡片 ¥1350、2 人想要",
+    "source": "需求 F1"
+  },
+  {
+    "id": "T-F1-04",
+    "feature": "F1 商品列表",
+    "title": "价格为 0 的商品卡片显示“免费送”",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "商品 2 价格为 0",
+    "steps": [
+      "游客 GET /",
+      "取商品 2 卡片"
+    ],
+    "expected": "显示“免费送”，不显示 ¥0；数据库 price=0.00",
+    "source": "需求 F1/F5 价格为 0 规则"
+  },
+  {
+    "id": "T-F1-05",
+    "feature": "F1 商品列表",
+    "title": "登录用户和管理员看到的首页与游客一致",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "B、admin 已登录",
+    "steps": [
+      "B GET /",
+      "admin GET /"
+    ],
+    "expected": "卡片顺序均为 1,16,2,4,7,11,13,8,5,9,12（含自己的在售商品）",
+    "source": "需求 F1"
+  },
+  {
+    "id": "T-F1-06",
+    "feature": "F1 商品列表",
+    "title": "按分类筛选只出现该分类的在售商品",
+    "type": "正常",
+    "route": "R01 GET /?category=",
+    "precondition": "seed 数据",
+    "steps": [
+      "GET /?category=1",
+      "GET /?category=2",
+      "GET /?category=6",
+      "GET /?category=7"
+    ],
+    "expected": "分别为 1,2 / 4,5 / 13 / 16；当前分类 chip 为 active",
+    "source": "需求 F1"
+  },
+  {
+    "id": "T-F1-07",
+    "feature": "F1 商品列表",
+    "title": "直接访问停用分类 category=8 页面正常提示无结果",
+    "type": "异常",
+    "route": "R01 GET /?category=8",
+    "precondition": "分类 8 停用且无商品",
+    "steps": [
+      "游客 GET /?category=8"
+    ],
+    "expected": "200；0 张卡片；显示“没有找到相关闲置”；页面主体不出现“票券卡券”",
+    "source": "需求 F1、M1 默认规则 6"
+  },
+  {
+    "id": "T-F1-08",
+    "feature": "F1 商品列表",
+    "title": "非法 category 参数按全部显示，不存在的分类显示无结果",
+    "type": "异常",
+    "route": "R01 GET /?category=",
+    "precondition": "seed 数据",
+    "steps": [
+      "依次 GET /?category=abc、0、-1、1.5、SQL 注入串、空、重复参数",
+      "GET /?category=999"
+    ],
+    "expected": "非法值均 200 且显示 11 件；999 为 200、0 件并提示“没有找到相关闲置”，无“服务器出错”",
+    "source": "流程图首页参数校验分支；NF2"
+  },
+  {
+    "id": "T-F1-09",
+    "feature": "F1 商品列表",
+    "title": "关键字搜索标题",
+    "type": "正常",
+    "route": "R01 GET /?q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "GET /?q=高数",
+      "GET /?q=鼠标"
+    ],
+    "expected": "分别只出现商品 1、商品 4；显示“‘高数’的搜索结果：1 件”；搜索框保留关键字",
+    "source": "需求 F1"
+  },
+  {
+    "id": "T-F1-10",
+    "feature": "F1 商品列表",
+    "title": "关键字同时匹配描述",
+    "type": "正常",
+    "route": "R01 GET /?q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "GET /?q=图书馆",
+      "GET /?q=宿舍"
+    ],
+    "expected": "图书馆→1；宿舍→4,7,8（不含已下架 6）",
+    "source": "需求 F1"
+  },
+  {
+    "id": "T-F1-11",
+    "feature": "F1 商品列表",
+    "title": "分类和关键字同时使用",
+    "type": "正常",
+    "route": "R01 GET /?category=&q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "GET /?category=1&q=免费",
+      "GET /?category=2&q=免费"
+    ],
+    "expected": "前者只出现商品 2，搜索框带 category=1 隐藏字段，分类链接带 q；后者 0 件并提示无结果",
+    "source": "需求 F1"
+  },
+  {
+    "id": "T-F1-12",
+    "feature": "F1 商品列表",
+    "title": "搜索结果不含已售出、已下架、违规下架、卖家封禁的商品",
+    "type": "异常",
+    "route": "R01 GET /?q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "依次搜索 实验报告、键盘、帆布鞋、防晒、会员"
+    ],
+    "expected": "均 0 件并提示“没有找到相关闲置”",
+    "source": "需求 F1"
+  },
+  {
+    "id": "T-F1-13",
+    "feature": "F1 商品列表",
+    "title": "搜索无结果时提示",
+    "type": "异常",
+    "route": "R01 GET /?q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "GET /?q=不存在的宝贝xyz"
+    ],
+    "expected": "200；0 件；“没有找到相关闲置”；“的搜索结果：0 件”",
+    "source": "M2 R01 失败分支"
+  },
+  {
+    "id": "T-F1-14",
+    "feature": "F1 商品列表",
+    "title": "单引号和 SQL 注入式关键字不报错不多出商品",
+    "type": "异常",
+    "route": "R01 GET /?q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "依次搜索 '、高数'、' OR '1'='1、'; DROP TABLE items; -- 、\"",
+      "查 items 条数"
+    ],
+    "expected": "均 200、0 件、提示无结果、无“服务器出错”；items 仍 16 条",
+    "source": "NF2"
+  },
+  {
+    "id": "T-F1-15",
+    "feature": "F1 商品列表",
+    "title": "% 和 _ 不作为通配符",
+    "type": "异常",
+    "route": "R01 GET /?q=",
+    "precondition": "商品 5 描述含 92%",
+    "steps": [
+      "搜 %",
+      "搜 92%",
+      "搜 _",
+      "搜 高_",
+      "搜 \\"
+    ],
+    "expected": "% 与 92% 只出现 5；_ 与 高_ 0 件；\\ 200 且 0 件",
+    "source": "审查 R-05"
+  },
+  {
+    "id": "T-F1-16",
+    "feature": "F1 商品列表",
+    "title": "关键字中的 HTML 被转义显示",
+    "type": "异常",
+    "route": "R01 GET /?q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "GET /?q=<script>alert(1)</script>"
+    ],
+    "expected": "200；页面含 &lt;script&gt;alert(1)&lt;/script&gt;，不含原样 <script>alert(1)",
+    "source": "审查 R-08；NF3"
+  },
+  {
+    "id": "T-F1-17",
+    "feature": "F1 商品列表",
+    "title": "关键字前后空格忽略，全空格等同不搜索",
+    "type": "正常",
+    "route": "R01 GET /?q=",
+    "precondition": "seed 数据",
+    "steps": [
+      "搜 '  高数  '",
+      "搜 '   '"
+    ],
+    "expected": "前者只出现 1；后者显示全部 11 件且不显示“的搜索结果”",
+    "source": "M1 默认规则（输入 trim）"
+  },
+  {
+    "id": "T-F1-18",
+    "feature": "F1 商品列表",
+    "title": "新发布商品排在首页最前，标记已售出后消失",
+    "type": "正常",
+    "route": "R09 POST /items；R14 POST /items/:id/status；R01 GET /",
+    "precondition": "A 已登录",
+    "steps": [
+      "A 发布新商品",
+      "游客 GET /",
+      "A 将其标记已售出",
+      "游客 GET /"
+    ],
+    "expected": "发布 302 /items/my，库中多一条在售记录；首页 12 件新商品第一；已售出后恢复 11 件原顺序",
+    "source": "需求 F1、F7"
+  },
+  {
+    "id": "T-F1-19",
+    "feature": "F1 商品列表",
+    "title": "下架后首页和搜索看不到，重新上架后恢复",
+    "type": "正常",
+    "route": "R14 POST /items/7/status；R01 GET /",
+    "precondition": "A 是商品 7 卖家",
+    "steps": [
+      "A 下架 7",
+      "游客 GET / 与搜 台灯",
+      "A 重新上架 7",
+      "游客 GET /"
+    ],
+    "expected": "下架后 status=3，首页 10 件不含 7，搜索 0 件；上架后 status=1，首页恢复 11 件",
+    "source": "需求 F1、F7"
+  },
+  {
+    "id": "T-F1-20",
+    "feature": "F1 商品列表",
+    "title": "停用有商品的分类后导航不显示但商品照常显示和可搜索",
+    "type": "正常",
+    "route": "A05 POST /admin/categories/7/toggle；R01 GET /",
+    "precondition": "admin 已登录；分类 7 有商品 16",
+    "steps": [
+      "admin 停用分类 7",
+      "游客 GET /",
+      "搜 自行车",
+      "admin 重新启用"
+    ],
+    "expected": "停用后 is_enabled=0，导航无“其他”，首页仍 11 件含 16，搜索得 16；恢复后导航重新出现“其他”",
+    "source": "M1 默认规则 6；需求 F13"
+  },
+  {
+    "id": "T-F2-01",
+    "feature": "F2 商品详情",
+    "title": "游客查看在售商品显示完整信息且浏览量 +1",
+    "type": "正常",
+    "route": "R11 GET /items/1",
+    "precondition": "seed 数据",
+    "steps": [
+      "记录商品 1 浏览量",
+      "游客 GET /items/1"
+    ],
+    "expected": "200；标题、¥25、成色、分类、描述、发布时间 yyyy-mm-dd hh:mm、卖家链接 /users/2 与已认证、默认大图；显示原值+1 次浏览 · 2 人想要；数据库 +1；留言（2）且卖家回复带“卖家”标识",
+    "source": "需求 F2"
+  },
+  {
+    "id": "T-F2-02",
+    "feature": "F2 商品详情",
+    "title": "游客的想要、私信、留言入口指向登录页",
+    "type": "正常",
+    "route": "R11 GET /items/1",
+    "precondition": "游客",
+    "steps": [
+      "游客 GET /items/1"
+    ],
+    "expected": "我想要、私信卖家链接为 /login?next=/items/1；提示“登录后可以留言”；无留言输入框",
+    "source": "需求 F2、F4 next 规则"
+  },
+  {
+    "id": "T-F2-03",
+    "feature": "F2 商品详情",
+    "title": "登录用户查看他人在售商品有想要、私信、留言框，浏览量 +1",
+    "type": "正常",
+    "route": "R11 GET /items/4",
+    "precondition": "B 已登录，商品 4 属于 A 且无留言",
+    "steps": [
+      "B GET /items/4"
+    ],
+    "expected": "200；favorite、chat、messages 表单存在；无编辑按钮；提示“还没有留言”；数据库浏览量 +1",
+    "source": "需求 F2"
+  },
+  {
+    "id": "T-F2-04",
+    "feature": "F2 商品详情",
+    "title": "已想要的用户看到“取消想要”",
+    "type": "正常",
+    "route": "R11 GET /items/1",
+    "precondition": "W 已想要商品 1",
+    "steps": [
+      "W GET /items/1"
+    ],
+    "expected": "显示“取消想要”，不显示“我想要”",
+    "source": "需求 F9"
+  },
+  {
+    "id": "T-F2-05",
+    "feature": "F2 商品详情",
+    "title": "价格为 0 的详情显示“免费送”",
+    "type": "正常",
+    "route": "R11 GET /items/2",
+    "precondition": "商品 2 价格 0",
+    "steps": [
+      "游客 GET /items/2"
+    ],
+    "expected": "显示 detail-price free 免费送，不显示 ¥0",
+    "source": "需求 F2"
+  },
+  {
+    "id": "T-F2-06",
+    "feature": "F2 商品详情",
+    "title": "每打开一次浏览量 +1",
+    "type": "正常",
+    "route": "R11 GET /items/16",
+    "precondition": "seed 数据",
+    "steps": [
+      "游客打开 16 两次",
+      "新客户端打开 16 一次"
+    ],
+    "expected": "数据库浏览量 +3",
+    "source": "需求 F2、M1 默认规则"
+  },
+  {
+    "id": "T-F2-07",
+    "feature": "F2 商品详情",
+    "title": "卖家本人查看不计浏览量，显示管理入口",
+    "type": "正常",
+    "route": "R11 GET /items/1",
+    "precondition": "A 是商品 1 卖家",
+    "steps": [
+      "A 打开 /items/1 两次"
+    ],
+    "expected": "浏览量不变；显示编辑与“管理我的发布”；无我想要、私信卖家",
+    "source": "M2 R11 本人不计"
+  },
+  {
+    "id": "T-F2-08",
+    "feature": "F2 商品详情",
+    "title": "管理员查看在售商品不计浏览量并显示违规下架",
+    "type": "正常",
+    "route": "R11 GET /items/1",
+    "precondition": "admin 已登录",
+    "steps": [
+      "admin GET /items/1"
+    ],
+    "expected": "200；浏览量不变；有 /admin/items/1/takedown 表单；无想要、私信、留言框",
+    "source": "M2 R11、F15"
+  },
+  {
+    "id": "T-F2-09",
+    "feature": "F2 商品详情",
+    "title": "已售出商品他人可看、标明已售出、无交互入口、浏览量 +1",
+    "type": "正常",
+    "route": "R11 GET /items/3",
+    "precondition": "商品 3 已售出",
+    "steps": [
+      "B GET /items/3",
+      "游客 GET /items/3"
+    ],
+    "expected": "200；标题；已售出横幅；无想要、私信、留言框/登录留言提示；B 打开时浏览量 +1",
+    "source": "需求 F2、F7"
+  },
+  {
+    "id": "T-F2-10",
+    "feature": "F2 商品详情",
+    "title": "卖家查看自己已售出商品无编辑按钮且浏览量不变",
+    "type": "正常",
+    "route": "R11 GET /items/10",
+    "precondition": "商品 10 属于 A 且已售出",
+    "steps": [
+      "A GET /items/10"
+    ],
+    "expected": "显示标题与已售出；无 /items/10/edit；浏览量不变",
+    "source": "需求 F11 已售出不可编辑"
+  },
+  {
+    "id": "T-F2-11",
+    "feature": "F2 商品详情",
+    "title": "已下架商品对游客和其他用户显示“宝贝已下架”",
+    "type": "异常",
+    "route": "R11 GET /items/6",
+    "precondition": "商品 6 属于 W 已下架",
+    "steps": [
+      "游客、B、A 分别 GET /items/6"
+    ],
+    "expected": "均显示 <h1>宝贝已下架</h1>，看不到标题与描述；状态仍为 3",
+    "source": "M2 R11 失败分支"
+  },
+  {
+    "id": "T-F2-12",
+    "feature": "F2 商品详情",
+    "title": "已下架商品发布人本人可正常查看并编辑",
+    "type": "正常",
+    "route": "R11 GET /items/6",
+    "precondition": "W 已登录",
+    "steps": [
+      "W GET /items/6"
+    ],
+    "expected": "标题；已下架横幅；有编辑按钮；不是提示页；浏览量不变",
+    "source": "需求 F2、F11"
+  },
+  {
+    "id": "T-F2-13",
+    "feature": "F2 商品详情",
+    "title": "已下架商品管理员可查看且浏览量不变",
+    "type": "正常",
+    "route": "R11 GET /items/6",
+    "precondition": "admin 已登录",
+    "steps": [
+      "admin GET /items/6"
+    ],
+    "expected": "看到标题和描述；有违规下架表单；浏览量不变",
+    "source": "M2 R11"
+  },
+  {
+    "id": "T-F2-14",
+    "feature": "F2 商品详情",
+    "title": "违规下架商品对游客和其他用户显示“宝贝已下架”",
+    "type": "异常",
+    "route": "R11 GET /items/14",
+    "precondition": "商品 14 违规下架",
+    "steps": [
+      "游客、B 分别 GET /items/14"
+    ],
+    "expected": "显示宝贝已下架；看不到标题和下架原因",
+    "source": "M2 R11 失败分支"
+  },
+  {
+    "id": "T-F2-15",
+    "feature": "F2 商品详情",
+    "title": "违规下架商品发布人可见原因但不能编辑，管理员可恢复",
+    "type": "正常",
+    "route": "R11 GET /items/14",
+    "precondition": "W 是发布人；admin 已登录",
+    "steps": [
+      "W GET /items/14",
+      "admin GET /items/14"
+    ],
+    "expected": "W 看到标题、违规下架及原因，无编辑按钮；管理员看到标题、原因及 /admin/items/14/restore 表单",
+    "source": "需求 F15、F11"
+  },
+  {
+    "id": "T-F2-16",
+    "feature": "F2 商品详情",
+    "title": "卖家被封禁的商品除管理员外显示“宝贝已下架”",
+    "type": "异常",
+    "route": "R11 GET /items/15；R05 POST /login",
+    "precondition": "zhaoliu 已封禁，商品 15 在售",
+    "steps": [
+      "游客、A 打开 /items/15",
+      "zhaoliu 尝试登录后打开 /items/15",
+      "admin 打开 /items/15"
+    ],
+    "expected": "游客、A 看到宝贝已下架且无标题；zhaoliu 登录失败停留登录页（200）且看到宝贝已下架；管理员看到标题及“卖家已被封禁”提示，浏览量不变",
+    "source": "M2 R11、F16"
+  },
+  {
+    "id": "T-F2-17",
+    "feature": "F2 商品详情",
+    "title": "商品不存在显示 404",
+    "type": "异常",
+    "route": "R11 GET /items/9999",
+    "precondition": "无 9999 号商品",
+    "steps": [
+      "游客、A、admin 分别 GET /items/9999"
+    ],
+    "expected": "均 404 并显示“页面不存在”",
+    "source": "M2 R11 失败分支"
+  },
+  {
+    "id": "T-F2-18",
+    "feature": "F2 商品详情",
+    "title": "id 不是正整数时显示 404 不报错",
+    "type": "异常",
+    "route": "R11 GET /items/:id",
+    "precondition": "seed 数据",
+    "steps": [
+      "依次 GET /items/abc、0、-1、1.5、1abc、01、99999999999、%27、1 OR 1=1"
+    ],
+    "expected": "均 404，显示“页面不存在”，无“服务器出错”",
+    "source": "流程图 id 校验分支；NF2"
+  },
+  {
+    "id": "T-F2-19",
+    "feature": "F2 商品详情",
+    "title": "留言区按商品显示，卖家回复带标识，游客无删除按钮",
+    "type": "正常",
+    "route": "R11 GET /items/5",
+    "precondition": "商品 5 有 2 条留言",
+    "steps": [
+      "游客 GET /items/5"
+    ],
+    "expected": "留言（2）；买家提问与卖家回复内容；卖家链接 /users/3 与已认证；无 /delete",
+    "source": "需求 F2、F8"
+  },
+  {
+    "id": "T-F3-01",
+    "feature": "F3 注册",
+    "title": "游客打开注册页",
+    "type": "正常",
+    "route": "R01 GET /register",
+    "precondition": "游客",
+    "steps": [
+      "GET /register"
+    ],
+    "expected": "200；含 studentNo、realName、username、nickname、password、password2 六个字段；表单 POST /register",
+    "source": "需求 F3"
+  },
+  {
+    "id": "T-F3-02",
+    "feature": "F3 注册",
+    "title": "名单内学生正常注册，密码 bcrypt 存储",
+    "type": "正常",
+    "route": "R02 POST /register",
+    "precondition": "2023001005 孙七 未注册",
+    "steps": [
+      "提交 孙七/sunqi/孙七七/abc123×2",
+      "打开 /login",
+      "再次打开 /login"
+    ],
+    "expected": "302 /login；登录页显示“注册成功，请登录”且只显示一次；users 增 1 条，student_no=2023001005, role=0, status=1；password_hash 为 60 位 $2b$10$ 格式",
+    "source": "需求 F3；M2 流程图 4.1"
+  },
+  {
+    "id": "T-F3-03",
+    "feature": "F3 注册",
+    "title": "新注册用户可登录，个人主页显示“已认证”",
+    "type": "正常",
+    "route": "R04 POST /login；GET /users/:id",
+    "precondition": "T-F3-02 已注册 sunqi",
+    "steps": [
+      "sunqi/abc123 登录",
+      "打开首页",
+      "打开 /users/{sunqi id}"
+    ],
+    "expected": "302 /；导航显示 孙七七；个人主页显示“孙七七 已认证”",
+    "source": "需求 F3、F4"
+  },
+  {
+    "id": "T-F3-04",
+    "feature": "F3 注册",
+    "title": "下限边界注册成功且伪造 role/status 无效",
+    "type": "正常",
+    "route": "R02 POST /register",
+    "precondition": "2023001006 周八 未注册",
+    "steps": [
+      "提交用户名 zb_8（4 位）、昵称 12 字、密码 6 位，附加 role=1、status=0",
+      "用 zb_8/ab12cd 登录"
+    ],
+    "expected": "302 /login；数据库 nickname 12 字完整，role=0，status=1；可登录 302 /",
+    "source": "需求 F3 边界值；NF 安全"
+  },
+  {
+    "id": "T-F3-05",
+    "feature": "F3 注册",
+    "title": "上限边界注册成功（用户名 20 位、昵称 1 字、密码 20 位）",
+    "type": "正常",
+    "route": "R02 POST /register",
+    "precondition": "2023001007 吴九 未注册",
+    "steps": [
+      "提交 abcdefghij_123456789 / 九 / 20 位密码",
+      "用该账号登录"
+    ],
+    "expected": "302 /login；数据库记录正确；登录 302 /",
+    "source": "需求 F3 边界值"
+  },
+  {
+    "id": "T-F3-06",
+    "feature": "F3 注册",
+    "title": "学号在名单中但姓名不匹配",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "提交学号 2023001012、姓名 李四"
+    ],
+    "expected": "200 停在注册页；提示“学号与姓名不匹配”；回填学号、姓名、用户名、昵称；两个密码框清空且页面不含密码；users 数不变",
+    "source": "M2 流程图 4.1 校验失败分支"
+  },
+  {
+    "id": "T-F3-07",
+    "feature": "F3 注册",
+    "title": "学号不在名单中（含 SQL 注入式输入）",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "提交学号 2099999999",
+      "提交学号/姓名 ' OR '1'='1"
+    ],
+    "expected": "均 200 并提示“学号与姓名不匹配”；回填学号；users 数不变",
+    "source": "M2 流程图 4.1；NF 安全（参数化 SQL）"
+  },
+  {
+    "id": "T-F3-08",
+    "feature": "F3 注册",
+    "title": "学号已注册（种子账号与本组新注册账号）",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "T-F3-02 已注册 2023001005",
+    "steps": [
+      "用 2023001001 张三 注册 zhangsan2",
+      "用 2023001005 孙七 注册 sunqi_2"
+    ],
+    "expected": "学号字段下提示“该学号已注册”；users 数不变，zhangsan2、sunqi_2 未写入",
+    "source": "需求 F3（一个学号一个账号）"
+  },
+  {
+    "id": "T-F3-09",
+    "feature": "F3 注册",
+    "title": "封禁用户学号仍占用，不能重新注册",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "zhaoliu（2023001004）已封禁",
+    "steps": [
+      "用 2023001004 赵六 注册 zhaoliu_new"
+    ],
+    "expected": "提示“该学号已注册”；该学号仍只有 1 个账号且 status=0",
+    "source": "需求 F3、F14 默认规则"
+  },
+  {
+    "id": "T-F3-10",
+    "feature": "F3 注册",
+    "title": "用户名与已有用户相同",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "zhangsan 已存在",
+    "steps": [
+      "何小美 用 username=zhangsan 注册"
+    ],
+    "expected": "200；提示“用户名已被注册”；users 数不变；2023001012 未被注册",
+    "source": "M2 流程图 4.1"
+  },
+  {
+    "id": "T-F3-11",
+    "feature": "F3 注册",
+    "title": "用户名仅大小写不同也算重复",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "zhangsan、sunqi 已存在",
+    "steps": [
+      "用 ZhangSan 注册",
+      "用 SUNQI 注册"
+    ],
+    "expected": "均提示“用户名已被注册”，不出现 500；users 数不变",
+    "source": "M1 确认的默认规则（用户名不区分大小写）"
+  },
+  {
+    "id": "T-F3-12",
+    "feature": "F3 注册",
+    "title": "后续阶段失败时保留已填内容、清空密码",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "lisi 已存在",
+    "steps": [
+      "用 username=lisi、昵称 保留测试、密码 Keep#Pwd77 注册"
+    ],
+    "expected": "提示“用户名已被注册”；回填学号、姓名、用户名、昵称；密码框不回填且页面不含密码",
+    "source": "需求 F3（失败保留内容）"
+  },
+  {
+    "id": "T-F3-13",
+    "feature": "F3 注册",
+    "title": "用户名长度越界（3 位、21 位）",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "用户名 abc 注册",
+      "用户名 21 位注册"
+    ],
+    "expected": "提示“用户名需要 4–20 位…”；回填 abc；users 数不变",
+    "source": "需求 F3 边界值"
+  },
+  {
+    "id": "T-F3-14",
+    "feature": "F3 注册",
+    "title": "用户名含非法字符（连字符、中文、空格、尖括号）",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "分别用 zhang-san、小美abc12、ab cd1、<b>x</b> 注册"
+    ],
+    "expected": "均提示“用户名需要 4–20 位，只能是字母、数字、下划线”；尖括号回填时被转义为 &lt;b&gt;；users 数不变",
+    "source": "需求 F3；NF 安全（XSS 转义）"
+  },
+  {
+    "id": "T-F3-15",
+    "feature": "F3 注册",
+    "title": "昵称为空、只有空格、13 个字",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "分别以空、4 个空格、13 字昵称注册"
+    ],
+    "expected": "均提示“昵称需要 1–12 个字”；users 数不变",
+    "source": "需求 F3 边界值"
+  },
+  {
+    "id": "T-F3-16",
+    "feature": "F3 注册",
+    "title": "密码长度越界（5 位、21 位）",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "密码 ab12c 注册",
+      "21 位密码注册"
+    ],
+    "expected": "提示“密码需要 6–20 位”；密码框清空；users 数不变",
+    "source": "需求 F3 边界值"
+  },
+  {
+    "id": "T-F3-17",
+    "feature": "F3 注册",
+    "title": "两次输入的密码不一致",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "password=abc123、password2=abc124 注册"
+    ],
+    "expected": "200；提示“两次输入的密码不一致”；其他内容保留；users 数不变",
+    "source": "M2 流程图 4.1"
+  },
+  {
+    "id": "T-F3-18",
+    "feature": "F3 注册",
+    "title": "所有字段为空直接提交",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "POST /register 不带任何字段"
+    ],
+    "expected": "200；分别提示请填写学号、请填写真实姓名、用户名格式、昵称长度、密码长度；users 数不变",
+    "source": "M2 流程图 4.1"
+  },
+  {
+    "id": "T-F4-01",
+    "feature": "F4 登录",
+    "title": "游客打开登录页",
+    "type": "正常",
+    "route": "R03 GET /login",
+    "precondition": "游客",
+    "steps": [
+      "GET /login"
+    ],
+    "expected": "200；含用户名、密码框；隐藏字段 next 为 /",
+    "source": "需求 F4"
+  },
+  {
+    "id": "T-F4-02",
+    "feature": "F4 登录",
+    "title": "正常登录：跳首页，导航显示昵称、未读数和退出",
+    "type": "正常",
+    "route": "R04 POST /login",
+    "precondition": "zhangsan 有 2 条未读私信",
+    "steps": [
+      "zhangsan/123456 登录",
+      "打开首页",
+      "打开 /items/my"
+    ],
+    "expected": "302 /；connect.sid HttpOnly 且无 Expires/Max-Age；导航显示 小张学长、私信徽标 2、退出，无“登录”；/items/my 200",
+    "source": "需求 F4"
+  },
+  {
+    "id": "T-F4-03",
+    "feature": "F4 登录",
+    "title": "管理员从普通登录页登录",
+    "type": "正常",
+    "route": "R04 POST /login",
+    "precondition": "admin 账号",
+    "steps": [
+      "admin/123456 登录",
+      "打开首页"
+    ],
+    "expected": "302 /；导航含“管理后台”入口 /admin",
+    "source": "需求 F4、F13"
+  },
+  {
+    "id": "T-F4-04",
+    "feature": "F4 登录",
+    "title": "用户名不存在",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "nosuchuser/Whatever#1 登录",
+      "访问 /items/my"
+    ],
+    "expected": "200 停在登录页；提示“用户名或密码错误”；保留用户名、不回填密码；仍是游客（302）",
+    "source": "M2 流程图 4.2 失败分支"
+  },
+  {
+    "id": "T-F4-05",
+    "feature": "F4 登录",
+    "title": "密码错误",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "zhangsan/Wrong#Pwd9 登录",
+      "打开首页"
+    ],
+    "expected": "200；提示“用户名或密码错误”（不单独提示密码错误）；保留用户名、不回填密码；仍是游客",
+    "source": "M2 流程图 4.2 失败分支"
+  },
+  {
+    "id": "T-F4-06",
+    "feature": "F4 登录",
+    "title": "空输入（全空、密码空、用户名只有空格、无字段）",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "分别提交 4 种空输入",
+      "打开首页"
+    ],
+    "expected": "均 200 并提示“请输入用户名和密码”；密码为空时保留用户名；仍是游客",
+    "source": "M2 流程图 4.2"
+  },
+  {
+    "id": "T-F4-07",
+    "feature": "F4 登录",
+    "title": "封禁用户输入正确密码",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "zhaoliu 已封禁",
+    "steps": [
+      "zhaoliu/123456 登录",
+      "访问 /items/my"
+    ],
+    "expected": "200；提示“账号已被封禁，原因：发布违规商品，多次提醒仍未整改”；保留用户名；仍是游客",
+    "source": "需求 F4、F14；M2 流程图 4.2"
+  },
+  {
+    "id": "T-F4-08",
+    "feature": "F4 登录",
+    "title": "封禁用户输入错误密码不泄露封禁信息",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "zhaoliu 已封禁",
+    "steps": [
+      "zhaoliu/Wrong#Pwd9 登录"
+    ],
+    "expected": "提示“用户名或密码错误”，不出现“账号已被封禁”",
+    "source": "M2 流程图 4.2（先验证密码再判断封禁）"
+  },
+  {
+    "id": "T-F4-09",
+    "feature": "F4 登录",
+    "title": "被登录守卫拦截后登录回到原页面",
+    "type": "正常",
+    "route": "R08 GET /items/publish；R03/R04",
+    "precondition": "游客",
+    "steps": [
+      "GET /items/publish",
+      "打开跳转的登录页",
+      "带 next=/items/publish 用 lisi 登录",
+      "打开 /items/publish"
+    ],
+    "expected": "302 /login?next=%2Fitems%2Fpublish；隐藏字段 next=/items/publish；登录后 302 /items/publish；页面 200",
+    "source": "需求 F4；M2 登录守卫"
+  },
+  {
+    "id": "T-F4-10",
+    "feature": "F4 登录",
+    "title": "登录失败后 next 仍保留",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "wangwu 错误密码带 next=/items/my 登录",
+      "正确密码带同 next 再登录"
+    ],
+    "expected": "失败页隐藏字段 next=/items/my；再次登录 302 /items/my",
+    "source": "M2 流程图 4.2"
+  },
+  {
+    "id": "T-F4-11",
+    "feature": "F4 退出",
+    "title": "退出后变回游客且旧 cookie 失效",
+    "type": "正常",
+    "route": "R05 POST /logout",
+    "precondition": "wangwu 已登录",
+    "steps": [
+      "POST /logout",
+      "打开首页",
+      "访问 /items/my",
+      "用退出前的 cookie 访问 /items/my"
+    ],
+    "expected": "302 /；导航显示登录、注册，无退出和昵称；/items/my 302 /login?next=%2Fitems%2Fmy；旧 cookie 也 302",
+    "source": "需求 F4"
+  },
+  {
+    "id": "T-F4-12",
+    "feature": "F4 登录",
+    "title": "已登录用户访问登录页直接跳首页",
+    "type": "正常",
+    "route": "R03 GET /login",
+    "precondition": "ctx.A、ctx.admin 已登录",
+    "steps": [
+      "A 访问 /login",
+      "admin 访问 /login?next=/admin"
+    ],
+    "expected": "均 302 /",
+    "source": "需求 F4"
+  },
+  {
+    "id": "T-F4-13",
+    "feature": "F4 登录",
+    "title": "登录状态保持到关闭浏览器为止",
+    "type": "正常",
+    "route": "R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "lisi 登录",
+      "连续访问 /、/items/my、/chats、/items/publish、/items/my",
+      "用新客户端（模拟关闭浏览器）访问首页和 /items/my"
+    ],
+    "expected": "Set-Cookie 有 connect.sid，无 Expires、Max-Age；5 个页面都是 200，导航仍显示 李同学；新客户端为游客，/items/my 302 登录页",
+    "source": "M1 确认的默认规则（会话 cookie）"
+  },
+  {
+    "id": "T-F5-01",
+    "feature": "F5 发布闲置",
+    "title": "合法发布后为在售、排最前、首页可见",
+    "type": "正常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "A 提交合法表单（电热水壶，分类3，价格35，成色2）",
+      "打开我的发布与首页"
+    ],
+    "expected": "302 /items/my；items 多 1 条：user_id=2,status=1,price=35.00,image_url NULL；提示“发布成功”；排第一且显示在售；首页卡片 +1",
+    "source": "需求 F5、流程图 4.2 成功分支"
+  },
+  {
+    "id": "T-F5-02",
+    "feature": "F5 发布闲置",
+    "title": "未登录访问或提交发布跳登录页，登录后回到发布页",
+    "type": "异常",
+    "route": "R08 GET /items/publish、R09 POST /items、R05 POST /login",
+    "precondition": "游客会话",
+    "steps": [
+      "游客 GET /items/publish",
+      "游客 POST /items",
+      "新客户端带 next=/items/publish 登录"
+    ],
+    "expected": "302 /login?next=%2Fitems%2Fpublish；提交跳 /login 且不写库；登录后 302 /items/publish 且可打开",
+    "source": "需求 F5、F4 next"
+  },
+  {
+    "id": "T-F5-03",
+    "feature": "F5 发布闲置",
+    "title": "管理员访问发布页和提交发布返回 403",
+    "type": "异常",
+    "route": "R08 GET /items/publish、R09 POST /items",
+    "precondition": "管理员已登录",
+    "steps": [
+      "admin GET /items/publish",
+      "admin POST /items"
+    ],
+    "expected": "均 403，提示管理员账号只用于管理后台；不写库",
+    "source": "审查 R-09"
+  },
+  {
+    "id": "T-F5-04",
+    "feature": "F5 发布闲置",
+    "title": "分类下拉只含启用分类，成色四档",
+    "type": "正常",
+    "route": "R08 GET /items/publish",
+    "precondition": "分类 8 停用",
+    "steps": [
+      "A 打开发布页"
+    ],
+    "expected": "下拉为 1–7；无“票券卡券”；成色四档；表单 POST /items",
+    "source": "需求 F5"
+  },
+  {
+    "id": "T-F5-05",
+    "feature": "F5 发布闲置",
+    "title": "标题 2 字、30 字可以发布",
+    "type": "正常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "发布标题 2 字",
+      "发布标题 30 字"
+    ],
+    "expected": "均 302 /items/my，标题原样入库",
+    "source": "需求 F5 标题 2–30 字边界"
+  },
+  {
+    "id": "T-F5-06",
+    "feature": "F5 发布闲置",
+    "title": "标题为空、1 字、31 字被拒绝",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别提交标题空、1 字、31 字"
+    ],
+    "expected": "200 停留发布页，仅提示“标题需要 2–30 个字”，不写库",
+    "source": "需求 F5、流程图 4.2 校验失败分支"
+  },
+  {
+    "id": "T-F5-07",
+    "feature": "F5 发布闲置",
+    "title": "价格 0、0.01、99999.99 可以发布",
+    "type": "正常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别发布价格 0、0.01、99999.99"
+    ],
+    "expected": "入库 0.00/0.01/99999.99；0 元在我的发布和首页显示“免费送”；显示 ¥99999.99",
+    "source": "需求 F5 价格边界"
+  },
+  {
+    "id": "T-F5-08",
+    "feature": "F5 发布闲置",
+    "title": "价格为空、100000、三位小数、负数、字母被拒绝",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别提交以上价格"
+    ],
+    "expected": "200，仅提示“价格需为 0–99999.99 之间的数字，最多两位小数”，不写库",
+    "source": "需求 F5、流程图 4.2"
+  },
+  {
+    "id": "T-F5-09",
+    "feature": "F5 发布闲置",
+    "title": "分类为空、不存在、已停用被拒绝",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "分类 8 停用",
+    "steps": [
+      "分别提交分类空、999、8"
+    ],
+    "expected": "空：“请选择分类”；999/8：“请选择有效的分类”；不写库",
+    "source": "流程图 4.2“分类存在且启用？否”分支"
+  },
+  {
+    "id": "T-F5-10",
+    "feature": "F5 发布闲置",
+    "title": "成色为空、0、5、非数字被拒绝",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别提交成色空、0、5、abc"
+    ],
+    "expected": "200，仅提示“请选择成色”，不写库",
+    "source": "需求 F5"
+  },
+  {
+    "id": "T-F5-11",
+    "feature": "F5 发布闲置",
+    "title": "http/https/255 字符图片链接可发布，不填使用默认图",
+    "type": "正常",
+    "route": "R09 POST /items、R11 GET /items/:id",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别发布 http、https、255 字符链接、空链接",
+      "查看详情页"
+    ],
+    "expected": "链接原样入库，详情页显示该图片；空链接 image_url 为 NULL，详情页显示 /img/default-item.svg",
+    "source": "需求 F5、审查 R-08"
+  },
+  {
+    "id": "T-F5-12",
+    "feature": "F5 发布闲置",
+    "title": "javascript:、ftp、256 字符、无协议头的图片链接被拒绝",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别提交以上链接"
+    ],
+    "expected": "200，仅提示“图片链接需以 http:// 或 https:// 开头…”，不写库",
+    "source": "审查 R-08"
+  },
+  {
+    "id": "T-F5-13",
+    "feature": "F5 发布闲置",
+    "title": "描述 5 字、500 字可以发布",
+    "type": "正常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别发布描述 5 字、500 字"
+    ],
+    "expected": "302 /items/my，描述原样入库",
+    "source": "需求 F5 描述边界"
+  },
+  {
+    "id": "T-F5-14",
+    "feature": "F5 发布闲置",
+    "title": "描述为空、4 字、501 字被拒绝",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别提交以上描述"
+    ],
+    "expected": "200，仅提示“描述需要 5–500 个字”，不写库",
+    "source": "需求 F5"
+  },
+  {
+    "id": "T-F5-15",
+    "feature": "F5 发布闲置",
+    "title": "多项同时不合法时逐项提示并保留已填内容",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "提交标题“灯”、分类5、价格1.234、成色4、图片 javascript:、描述 4 字"
+    ],
+    "expected": "200；4 条字段提示；标题、分类、价格、成色、图片、描述均回填；不写库",
+    "source": "R09 失败处理、流程图 4.2"
+  },
+  {
+    "id": "T-F5-16",
+    "feature": "F5 发布闲置",
+    "title": "标题/描述含 HTML 时原样保存、页面转义显示",
+    "type": "异常",
+    "route": "R09 POST /items、R11 GET /items/:id、R10 GET /items/my",
+    "precondition": "A 已登录",
+    "steps": [
+      "发布标题 <script>alert(1)</script>、描述含 <b>",
+      "查看详情页和我的发布"
+    ],
+    "expected": "数据库原样保存；页面显示 &lt;script&gt; 等转义文本，不出现可执行 <script>alert(1)",
+    "source": "审查 R-08、NF 安全"
+  },
+  {
+    "id": "T-F6-01",
+    "feature": "F6 我的发布",
+    "title": "列出本人全部商品，按发布时间最新在前",
+    "type": "正常",
+    "route": "R10 GET /items/my",
+    "precondition": "seed 数据；小张学长(A)已登录",
+    "steps": [
+      "A 打开 /items/my"
+    ],
+    "expected": "200；共 5 行，顺序 1,4,7,13,10；含已售出帆布鞋；不含他人商品（黄皮书）",
+    "source": "需求 F6"
+  },
+  {
+    "id": "T-F6-02",
+    "feature": "F6 我的发布",
+    "title": "四种状态都显示，违规下架显示下架原因",
+    "type": "正常",
+    "route": "R10 GET /items/my",
+    "precondition": "seed 数据；五五开(W)已登录",
+    "steps": [
+      "W 打开 /items/my",
+      "检查 8/3/6/14 各行状态与下架原因"
+    ],
+    "expected": "5 行，顺序 11,8,3,14,6；8 在售、3 已售出、6 已下架、14 违规下架并显示“下架原因：商品描述与实物不符，多名同学反馈”；在售行无下架原因",
+    "source": "需求 F6、F7 状态定义"
+  },
+  {
+    "id": "T-F6-03",
+    "feature": "F6 我的发布",
+    "title": "每种状态显示正确的操作按钮",
+    "type": "正常",
+    "route": "R10 GET /items/my",
+    "precondition": "同 T-F6-02",
+    "steps": [
+      "检查 W 我的发布中 8/6/3/14 行的操作"
+    ],
+    "expected": "在售：编辑、标记已售出、下架；已下架：编辑、重新上架；已售出、违规下架：无操作",
+    "source": "需求 F6/F7/F11"
+  },
+  {
+    "id": "T-F6-04",
+    "feature": "F6 我的发布",
+    "title": "每行显示价格、浏览量、想要人数、发布时间、图片",
+    "type": "正常",
+    "route": "R10 GET /items/my",
+    "precondition": "seed 数据；A、B 已登录",
+    "steps": [
+      "A 打开我的发布查看商品 1 行",
+      "B 打开我的发布查看商品 2 行"
+    ],
+    "expected": "商品 1 显示 ¥25、“36 次浏览 · 2 人想要 · yyyy-mm-dd hh:mm”、默认图；商品 2 显示“免费送”",
+    "source": "需求 F6"
+  },
+  {
+    "id": "T-F6-05",
+    "feature": "F6 我的发布",
+    "title": "没有发布过商品时提示并给出去发布入口",
+    "type": "正常",
+    "route": "R03 POST /register、R10 GET /items/my",
+    "precondition": "学号 2023001005 孙七未注册",
+    "steps": [
+      "注册 sunqi_f6 并登录",
+      "打开 /items/my"
+    ],
+    "expected": "200；显示“还没有发布闲置”和指向 /items/publish 的“去发布”；0 行",
+    "source": "需求 F6 空状态"
+  },
+  {
+    "id": "T-F6-06",
+    "feature": "F6 我的发布",
+    "title": "未登录跳登录页，管理员访问 403",
+    "type": "异常",
+    "route": "R10 GET /items/my",
+    "precondition": "游客、管理员会话",
+    "steps": [
+      "游客 GET /items/my",
+      "管理员 GET /items/my"
+    ],
+    "expected": "游客 302 /login?next=%2Fitems%2Fmy；管理员 403",
+    "source": "需求 F6、NF3、审查 R-09"
+  },
+  {
+    "id": "T-F7-01",
+    "feature": "F7 状态流转",
+    "title": "在售标记为已售出",
+    "type": "正常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 7 台灯（A，在售）",
+    "steps": [
+      "A 对 7 提交 action=sold",
+      "查看我的发布、首页、详情"
+    ],
+    "expected": "302 /items/my；status=2；提示“已标记为已售出”；行显示已售出无操作；首页不显示；游客详情显示已售出",
+    "source": "需求 F7"
+  },
+  {
+    "id": "T-F7-02",
+    "feature": "F7 状态流转",
+    "title": "在售下架",
+    "type": "正常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 13 洗面奶（A，在售）",
+    "steps": [
+      "A 对 13 提交 action=off"
+    ],
+    "expected": "status=3；提示“已下架”；操作为编辑、重新上架；首页不显示；他人详情显示“宝贝已下架”",
+    "source": "需求 F7"
+  },
+  {
+    "id": "T-F7-03",
+    "feature": "F7 状态流转",
+    "title": "已下架重新上架",
+    "type": "正常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 13 已下架（上一用例）；商品 6（W，已下架）",
+    "steps": [
+      "A 对 13 提交 on",
+      "W 对 6 提交 on，再提交 off 恢复"
+    ],
+    "expected": "13 status=1，提示“已重新上架”，首页重新显示；6 上架后首页出现，再下架后 status=3",
+    "source": "需求 F7"
+  },
+  {
+    "id": "T-F7-04",
+    "feature": "F7 状态流转",
+    "title": "已下架不能直接标记已售出或再次下架",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 6 已下架",
+    "steps": [
+      "W 对 6 提交 sold",
+      "W 对 6 提交 off"
+    ],
+    "expected": "302 /items/my，提示““已下架”的商品不能执行这个操作”，status 仍为 3",
+    "source": "需求 F7 状态机、流程图 4.3"
+  },
+  {
+    "id": "T-F7-05",
+    "feature": "F7 状态流转",
+    "title": "已售出不能再改变状态",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 3（W，已售出）",
+    "steps": [
+      "W 对 3 依次提交 on、off、sold"
+    ],
+    "expected": "提示““已售出”的商品不能执行这个操作”；status 仍为 2；首页不显示",
+    "source": "需求 F7"
+  },
+  {
+    "id": "T-F7-06",
+    "feature": "F7 状态流转",
+    "title": "违规下架的商品卖家不能改变状态",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 14（W，违规下架）",
+    "steps": [
+      "W 对 14 依次提交 on、off、sold"
+    ],
+    "expected": "提示““违规下架”的商品不能执行这个操作”；status=4，下架原因不变；首页不显示",
+    "source": "需求 F7、F15"
+  },
+  {
+    "id": "T-F7-07",
+    "feature": "F7 状态流转",
+    "title": "在售商品再“重新上架”被拒绝",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 8（W，在售）",
+    "steps": [
+      "W 对 8 提交 on"
+    ],
+    "expected": "提示““在售”的商品不能执行这个操作”；status 仍为 1",
+    "source": "需求 F7"
+  },
+  {
+    "id": "T-F7-08",
+    "feature": "F7 状态流转",
+    "title": "非法 action 提示“不支持的操作”",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 8（W，在售）",
+    "steps": [
+      "W 对 8 分别提交 action 为空、delete、SOLD、takedown、4 和不带 action"
+    ],
+    "expected": "均 302 /items/my 并提示“不支持的操作”；status 仍为 1",
+    "source": "流程图 4.3“action 合法？否”分支"
+  },
+  {
+    "id": "T-F7-09",
+    "feature": "F7 状态流转",
+    "title": "修改他人商品状态返回 403",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 1（A，在售）、6（W，已下架）",
+    "steps": [
+      "B 对 1 提交 sold、off",
+      "A 对 6 提交 on"
+    ],
+    "expected": "均 403 并提示“只能修改自己发布的商品”；1、6 状态不变；首页仍显示高数",
+    "source": "NF3、审查 R-06"
+  },
+  {
+    "id": "T-F7-10",
+    "feature": "F7 状态流转",
+    "title": "商品不存在或 id 非法返回 404",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "A 已登录",
+    "steps": [
+      "A 对 99999 提交 sold",
+      "A 对 abc 提交 sold"
+    ],
+    "expected": "均 404，显示“页面不存在”",
+    "source": "流程图 4.3“商品存在？否”分支"
+  },
+  {
+    "id": "T-F7-11",
+    "feature": "F7 状态流转",
+    "title": "未登录跳登录页，管理员 403",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "游客、管理员会话",
+    "steps": [
+      "游客对 1 提交 off",
+      "管理员对 1 提交 off"
+    ],
+    "expected": "游客 302 /login；管理员 403；高数 status 仍为 1",
+    "source": "需求 F7、审查 R-09"
+  },
+  {
+    "id": "T-F7-12",
+    "feature": "F7 状态流转",
+    "title": "action 为对象原型属性名时也提示“不支持的操作”",
+    "type": "异常",
+    "route": "R14 POST /items/:id/status",
+    "precondition": "商品 8（W，在售）",
+    "steps": [
+      "W 对 8 分别提交 action=constructor、__proto__、toString"
+    ],
+    "expected": "302 /items/my 不报 500；提示“不支持的操作”；status 仍为 1",
+    "source": "流程图 4.3“action 合法？否”分支"
+  },
+  {
+    "id": "T-F8-01",
+    "feature": "F8 公开留言",
+    "title": "买家在在售商品留言，显示昵称和时间，游客也能看到",
+    "type": "正常",
+    "route": "R15 POST /items/4/messages",
+    "precondition": "商品 4 在售（A）",
+    "steps": [
+      "B POST /items/4/messages content=鼠标还能再便宜点吗",
+      "B 跟随跳转",
+      "游客 GET /items/4"
+    ],
+    "expected": "302 /items/4#messages；messages 加一条 (item 4, user 3, 内容)；留言块显示李同学链接、时间、无卖家标记、有删除按钮；游客可见",
+    "source": "需求 F8"
+  },
+  {
+    "id": "T-F8-02",
+    "feature": "F8 公开留言",
+    "title": "卖家回复带“卖家”标记并按时间排在最后",
+    "type": "正常",
+    "route": "R15 POST /items/4/messages；R11 GET /items/1",
+    "precondition": "T-F8-01 已有 B 的留言",
+    "steps": [
+      "A POST /items/4/messages content=最低四十包邮到宿舍楼下",
+      "游客 GET /items/1"
+    ],
+    "expected": "卖家留言带 <span class=\"tag tag-seller\">卖家</span>，排在买家留言之后，标题“留言（2）”；商品 1 演示数据中卖家回复有标记、买家留言无标记",
+    "source": "需求 F8"
+  },
+  {
+    "id": "T-F8-03",
+    "feature": "F8 公开留言",
+    "title": "边界：1 个字和 200 个字可以发表",
+    "type": "正常",
+    "route": "R15 POST /items/1/messages",
+    "precondition": "商品 1 在售",
+    "steps": [
+      "W 留言“嗯”",
+      "W 留言 200 个“好”"
+    ],
+    "expected": "均 302 /items/1#messages；数据库分别保存 1 字与 200 字；商品 1 留言数加 2；详情页显示且无错误提示",
+    "source": "需求 F8 1–200 字边界"
+  },
+  {
+    "id": "T-F8-04",
+    "feature": "F8 公开留言",
+    "title": "内容为空或只有空格时提示且不写入",
+    "type": "异常",
+    "route": "R15 POST /items/1/messages",
+    "precondition": "商品 1 在售",
+    "steps": [
+      "W 提交空内容",
+      "W 提交 4 个空格"
+    ],
+    "expected": "302 /items/1#messages；flash error“留言需要 1–200 个字”；messages 不增加",
+    "source": "需求 F8 校验；流程图失败分支"
+  },
+  {
+    "id": "T-F8-05",
+    "feature": "F8 公开留言",
+    "title": "超过 200 个字时提示且不写入",
+    "type": "异常",
+    "route": "R15 POST /items/1/messages",
+    "precondition": "商品 1 在售",
+    "steps": [
+      "W 提交 201 个字"
+    ],
+    "expected": "flash error“留言需要 1–200 个字”；messages 不增加",
+    "source": "需求 F8 边界"
+  },
+  {
+    "id": "T-F8-06",
+    "feature": "F8 公开留言",
+    "title": "未登录发表或删除留言跳到登录页",
+    "type": "异常",
+    "route": "R15 POST /items/1/messages；R16 POST /messages/:id/delete",
+    "precondition": "游客未登录",
+    "steps": [
+      "游客 POST /items/1/messages",
+      "游客 POST /messages/<B 的留言>/delete",
+      "游客 GET /items/1"
+    ],
+    "expected": "两次均 302 /login…；messages 不变、留言仍在；详情页显示“登录后可以留言”且无留言表单",
+    "source": "需求 F8 / NF4"
+  },
+  {
+    "id": "T-F8-07",
+    "feature": "F8 公开留言",
+    "title": "已售出、已下架商品不能留言",
+    "type": "异常",
+    "route": "R15 POST /items/3、/items/6/messages",
+    "precondition": "商品 3 已售出，商品 6 已下架",
+    "steps": [
+      "B 对商品 3 留言",
+      "B GET /items/3",
+      "B 对商品 6 留言"
+    ],
+    "expected": "flash error“只能对在售的商品留言”；messages 不增加；已售出详情页无留言框",
+    "source": "需求 F8 规则；M2 R15 失败分支"
+  },
+  {
+    "id": "T-F8-08",
+    "feature": "F8 公开留言",
+    "title": "违规下架商品、封禁用户的商品不能留言",
+    "type": "异常",
+    "route": "R15 POST /items/14、/items/15/messages",
+    "precondition": "商品 14 违规下架，商品 15 卖家已封禁",
+    "steps": [
+      "B 对商品 14 留言",
+      "B 对商品 15 留言"
+    ],
+    "expected": "flash error“只能对在售的商品留言”；两商品 messages 不增加",
+    "source": "需求 F8 / F15 / F16"
+  },
+  {
+    "id": "T-F8-09",
+    "feature": "F8 公开留言",
+    "title": "删除自己的留言",
+    "type": "正常",
+    "route": "R16 POST /messages/:id/delete",
+    "precondition": "T-F8-01 中 B 在商品 4 的留言存在",
+    "steps": [
+      "B POST /messages/<id>/delete",
+      "跟随跳转"
+    ],
+    "expected": "302 /items/4#messages；记录被删；flash success“留言已删除”；该留言不再显示，卖家留言仍在",
+    "source": "需求 F8 删除"
+  },
+  {
+    "id": "T-F8-10",
+    "feature": "F8 公开留言",
+    "title": "删除别人的留言返回 403，留言仍在",
+    "type": "异常",
+    "route": "R16 POST /messages/:id/delete",
+    "precondition": "商品 1 上 B 的演示留言",
+    "steps": [
+      "A（卖家）删除 B 的留言",
+      "W 删除同一条",
+      "A GET /items/1"
+    ],
+    "expected": "均 403“没有权限”，提示只能删除自己的留言；记录仍在；别人留言旁无删除按钮",
+    "source": "需求 F8；M2 R16 失败分支"
+  },
+  {
+    "id": "T-F8-11",
+    "feature": "F8 公开留言",
+    "title": "删除不存在的留言显示 404",
+    "type": "异常",
+    "route": "R16 POST /messages/:id/delete",
+    "precondition": "无",
+    "steps": [
+      "B POST /messages/99999/delete",
+      "B POST /messages/abc/delete"
+    ],
+    "expected": "均 404 页面不存在",
+    "source": "M2 R16 异常输入"
+  },
+  {
+    "id": "T-F8-12",
+    "feature": "F8 公开留言",
+    "title": "留言中的 <script> 被转义",
+    "type": "异常",
+    "route": "R15 POST /items/1/messages",
+    "precondition": "商品 1 在售",
+    "steps": [
+      "B 留言 <script>alert(\"xss\")</script>",
+      "跟随跳转"
+    ],
+    "expected": "数据库原样保存；页面显示 &lt;script&gt;alert(&#34;xss&#34;)&lt;/script&gt;，无可执行 <script>alert",
+    "source": "审查 R-08"
+  },
+  {
+    "id": "T-F8-13",
+    "feature": "F8 公开留言",
+    "title": "管理员账号不能留言",
+    "type": "异常",
+    "route": "R15 POST /items/1/messages",
+    "precondition": "admin 已登录",
+    "steps": [
+      "admin POST /items/1/messages",
+      "admin GET /items/1"
+    ],
+    "expected": "403 没有权限；messages 不增加；详情页无留言框",
+    "source": "需求 管理员角色说明 / NF4"
+  },
+  {
+    "id": "T-F8-14",
+    "feature": "F8 公开留言",
+    "title": "对不存在的商品留言显示 404",
+    "type": "异常",
+    "route": "R15 POST /items/99999/messages",
+    "precondition": "无",
+    "steps": [
+      "B POST /items/99999/messages"
+    ],
+    "expected": "404 页面不存在；无 item_id=99999 的留言",
+    "source": "M2 R15 异常输入"
+  },
+  {
+    "id": "T-F9-01",
+    "feature": "F9 想要",
+    "title": "点“我想要”",
+    "type": "正常",
+    "route": "R17 POST /items/4/favorite",
+    "precondition": "B 未想要商品 4",
+    "steps": [
+      "B GET /items/4",
+      "B POST /items/4/favorite",
+      "跟随跳转"
+    ],
+    "expected": "302 /items/4；favorites 新增 (3,4)；flash success“已加入想要”；按钮变“取消想要”；人数加 1",
+    "source": "需求 F9"
+  },
+  {
+    "id": "T-F9-02",
+    "feature": "F9 想要",
+    "title": "再点一次取消想要",
+    "type": "正常",
+    "route": "R17 POST /items/4/favorite",
+    "precondition": "T-F9-01 后 B 已想要商品 4",
+    "steps": [
+      "B POST /items/4/favorite"
+    ],
+    "expected": "favorites 删除 (3,4)；flash“已取消想要”；按钮变回“我想要”；人数回到原值",
+    "source": "需求 F9 切换"
+  },
+  {
+    "id": "T-F9-03",
+    "feature": "F9 想要",
+    "title": "多人想要时人数始终与数据库一致",
+    "type": "正常",
+    "route": "R17 POST /items/16/favorite；R01 GET /",
+    "precondition": "商品 16 有 A、W 两人想要",
+    "steps": [
+      "W 取消想要 16",
+      "W 再次想要 16",
+      "游客 GET /"
+    ],
+    "expected": "取消后仅剩 A，详情页 1 人；再想要后 2 人且数据库 2 条；首页卡片显示“2 人想要”",
+    "source": "需求 F9 人数一致"
+  },
+  {
+    "id": "T-F9-04",
+    "feature": "F9 想要",
+    "title": "连点（并发两个请求）不产生重复记录",
+    "type": "异常",
+    "route": "R17 POST /items/12/favorite",
+    "precondition": "W 未想要商品 12",
+    "steps": [
+      "W 并发发送两次 POST /items/12/favorite",
+      "W GET /items/12"
+    ],
+    "expected": "两个请求都 302 /items/12 无 500；(4,12) 最多 1 条；详情页人数与按钮状态与数据库一致",
+    "source": "需求 F9 / M2 favorites 唯一键"
+  },
+  {
+    "id": "T-F9-05",
+    "feature": "F9 想要",
+    "title": "不能想要自己的商品",
+    "type": "异常",
+    "route": "R17 POST /items/1/favorite",
+    "precondition": "商品 1 属于 A",
+    "steps": [
+      "A POST /items/1/favorite"
+    ],
+    "expected": "302 /items/1；flash error“不能“想要”自己发布的商品”；无 (2,1) 记录；自己详情页无“我想要”按钮",
+    "source": "需求 F9；M2 R17 失败分支"
+  },
+  {
+    "id": "T-F9-06",
+    "feature": "F9 想要",
+    "title": "已售出商品不能新增想要",
+    "type": "异常",
+    "route": "R17 POST /items/3/favorite",
+    "precondition": "商品 3 已售出",
+    "steps": [
+      "B POST /items/3/favorite"
+    ],
+    "expected": "flash error“只能“想要”在售的商品”；无 (3,3)；详情页无“我想要”按钮",
+    "source": "需求 F9 规则"
+  },
+  {
+    "id": "T-F9-07",
+    "feature": "F9 想要",
+    "title": "想要记录在卖出后保留，可取消但不能再想要",
+    "type": "正常",
+    "route": "R17 POST /items/7/favorite；R14 POST /items/7/status",
+    "precondition": "商品 7（A）在售",
+    "steps": [
+      "B 想要 7",
+      "A 标记 7 已售出",
+      "B GET /items/7",
+      "B 取消想要",
+      "B 再点想要"
+    ],
+    "expected": "卖出后 (3,7) 保留且显示“取消想要”；取消成功记录删除；再点被拒“只能“想要”在售的商品”且不写入",
+    "source": "需求 F9 确认的默认规则"
+  },
+  {
+    "id": "T-F9-08",
+    "feature": "F9 想要",
+    "title": "已下架、违规下架、卖家被封禁的商品不能想要",
+    "type": "异常",
+    "route": "R17 POST /items/6、14、15/favorite",
+    "precondition": "6 已下架，14 违规下架，15 卖家封禁",
+    "steps": [
+      "B 分别想要 6、14、15"
+    ],
+    "expected": "均 flash error“只能“想要”在售的商品”，favorites 不写入",
+    "source": "需求 F9 / F15 / F16"
+  },
+  {
+    "id": "T-F9-09",
+    "feature": "F9 想要",
+    "title": "未登录点想要跳到登录页",
+    "type": "异常",
+    "route": "R17 POST /items/4/favorite",
+    "precondition": "游客",
+    "steps": [
+      "游客 POST /items/4/favorite",
+      "游客 GET /items/4"
+    ],
+    "expected": "302 /login…；favorites 不变；详情页“我想要”为 /login?next=/items/4 链接",
+    "source": "需求 F9 / NF4"
+  },
+  {
+    "id": "T-F9-10",
+    "feature": "F9 想要",
+    "title": "管理员不能想要",
+    "type": "异常",
+    "route": "R17 POST /items/4/favorite",
+    "precondition": "admin 已登录",
+    "steps": [
+      "admin POST /items/4/favorite"
+    ],
+    "expected": "403 没有权限；favorites 不变",
+    "source": "需求 管理员角色"
+  },
+  {
+    "id": "T-F9-11",
+    "feature": "F9 想要",
+    "title": "对不存在的商品点想要",
+    "type": "异常",
+    "route": "R17 POST /items/99999/favorite",
+    "precondition": "无",
+    "steps": [
+      "B POST /items/99999/favorite"
+    ],
+    "expected": "404 页面不存在；无 item_id=99999 记录",
+    "source": "M2 R17 异常输入"
+  },
+  {
+    "id": "T-F10-01",
+    "feature": "F10 个人主页",
+    "title": "游客查看普通用户主页",
+    "type": "正常",
+    "route": "R07 GET /users/:id",
+    "precondition": "seed 数据；游客未登录",
+    "steps": [
+      "游客 GET /users/2"
+    ],
+    "expected": "200；显示“小张学长 已认证”、注册日期与 users.created_at 一致、已卖出 1 件；在售卡片 4 张且标题“在售宝贝（4）”；卡片链接 /items/1、/items/4；不显示已售出的帆布鞋",
+    "source": "需求 F10"
+  },
+  {
+    "id": "T-F10-02",
+    "feature": "F10 个人主页",
+    "title": "已下架、违规下架、已售出商品不出现在主页",
+    "type": "正常",
+    "route": "R07 GET /users/:id",
+    "precondition": "seed 数据；B 已登录",
+    "steps": [
+      "B GET /users/4（五五开）"
+    ],
+    "expected": "200；只有收纳箱、羽毛球拍 2 张卡片；不显示机械键盘（已下架）、防晒喷雾（违规下架）、实验报告册（已售出）；显示已卖出 1 件",
+    "source": "需求 F10 显示内容"
+  },
+  {
+    "id": "T-F10-03",
+    "feature": "F10 个人主页",
+    "title": "商品标记已售出后主页在售减少、已卖出加 1",
+    "type": "正常",
+    "route": "R14 POST /items/13/status；R07 GET /users/2",
+    "precondition": "商品 13 为 A 的在售商品",
+    "steps": [
+      "A POST /items/13/status action=sold",
+      "游客 GET /users/2"
+    ],
+    "expected": "items.13.status=2；主页显示已卖出 2 件，在售卡片 3 张，不再显示洗面奶",
+    "source": "需求 F10 / F7"
+  },
+  {
+    "id": "T-F10-04",
+    "feature": "F10 个人主页",
+    "title": "从详情页卖家昵称、留言区昵称进入个人主页",
+    "type": "正常",
+    "route": "R11 GET /items/1；R07 GET /users/3",
+    "precondition": "seed 数据，商品 1 有 B 的留言",
+    "steps": [
+      "游客 GET /items/1",
+      "游客 GET /users/3"
+    ],
+    "expected": "详情页卖家昵称链接 /users/2，留言人昵称链接 /users/3；/users/3 返回 200 并显示李同学",
+    "source": "需求 F10 入口"
+  },
+  {
+    "id": "T-F10-05",
+    "feature": "F10 个人主页",
+    "title": "封禁用户主页对游客和普通用户只显示“该用户已被封禁”",
+    "type": "异常",
+    "route": "R07 GET /users/5",
+    "precondition": "用户 5 zhaoliu 已封禁，有在售商品 15",
+    "steps": [
+      "游客 GET /users/5",
+      "B GET /users/5"
+    ],
+    "expected": "200；显示“该用户已被封禁”；商品卡片 0 张，不出现会员账号",
+    "source": "需求 F10 / F16；M2 R07 失败分支"
+  },
+  {
+    "id": "T-F10-06",
+    "feature": "F10 个人主页",
+    "title": "管理员仍可查看封禁用户的主页和在售商品",
+    "type": "异常",
+    "route": "R07 GET /users/5",
+    "precondition": "用户 5 已封禁，有在售商品 15；admin 已登录",
+    "steps": [
+      "admin GET /users/5"
+    ],
+    "expected": "200；显示“该用户已被封禁”标识；同时显示在售商品 15“各类视频会员账号低价出”；显示已卖出 0 件",
+    "source": "需求 F10“除管理员外，其他人看到的是该用户已被封禁，不显示商品”"
+  },
+  {
+    "id": "T-F10-07",
+    "feature": "F10 个人主页",
+    "title": "管理员账号没有前台主页",
+    "type": "异常",
+    "route": "R07 GET /users/1",
+    "precondition": "用户 1 为管理员",
+    "steps": [
+      "游客 GET /users/1",
+      "B GET /users/1"
+    ],
+    "expected": "均为 404“页面不存在”",
+    "source": "M2 R07 / A08 管理员账号无前台主页"
+  },
+  {
+    "id": "T-F10-08",
+    "feature": "F10 个人主页",
+    "title": "用户不存在或编号非法显示 404",
+    "type": "异常",
+    "route": "R07 GET /users/:id",
+    "precondition": "无",
+    "steps": [
+      "游客 GET /users/99999",
+      "游客 GET /users/abc"
+    ],
+    "expected": "均为 404“页面不存在”，页面无程序报错堆栈",
+    "source": "M2 R07 失败分支"
+  },
+  {
+    "id": "T-F11-01",
+    "feature": "F11 编辑商品",
+    "title": "编辑页预填原内容，仅本人详情页显示编辑入口",
+    "type": "正常",
+    "route": "R12 GET /items/:id/edit、R11 GET /items/:id",
+    "precondition": "商品 1（A，在售）",
+    "steps": [
+      "A 打开 /items/1/edit",
+      "A、B 分别打开 /items/1"
+    ],
+    "expected": "200，标题“编辑商品”，提交到 /items/1/edit；标题、分类1、价格25.00、成色3、描述预填；A 详情有编辑入口，B 没有",
+    "source": "需求 F11"
+  },
+  {
+    "id": "T-F11-02",
+    "feature": "F11 编辑商品",
+    "title": "本人保存成功，状态、浏览量、想要人数不变",
+    "type": "正常",
+    "route": "R13 POST /items/:id/edit",
+    "precondition": "商品 1（A，在售）",
+    "steps": [
+      "A 提交新标题、价格19.9、成色4、图片链接、新描述"
+    ],
+    "expected": "302 /items/1；数据库更新；status/views/想要数不变；详情显示“修改已保存”及新内容；首页显示新标题",
+    "source": "需求 F11"
+  },
+  {
+    "id": "T-F11-03",
+    "feature": "F11 编辑商品",
+    "title": "换分类、清空图片也能保存",
+    "type": "正常",
+    "route": "R13 POST /items/:id/edit",
+    "precondition": "商品 1 已有图片",
+    "steps": [
+      "A 提交分类 7、图片为空"
+    ],
+    "expected": "302 /items/1；category_id=7，image_url NULL；详情显示分类“其他”和默认图",
+    "source": "需求 F11"
+  },
+  {
+    "id": "T-F11-04",
+    "feature": "F11 编辑商品",
+    "title": "内容不变再次保存仍成功",
+    "type": "正常",
+    "route": "R13 POST /items/:id/edit",
+    "precondition": "商品 1 当前内容",
+    "steps": [
+      "A 原样提交"
+    ],
+    "expected": "302 /items/1，提示“修改已保存”而非“商品状态已变化”；数据不变",
+    "source": "需求 F11、审查（affectedRows 判断）"
+  },
+  {
+    "id": "T-F11-05",
+    "feature": "F11 编辑商品",
+    "title": "已下架商品可以编辑且保持已下架",
+    "type": "正常",
+    "route": "R12 GET、R13 POST /items/:id/edit",
+    "precondition": "商品 6（W，已下架）",
+    "steps": [
+      "W 打开 /items/6/edit 并保存新标题、价格"
+    ],
+    "expected": "200；302 /items/6；标题、价格更新，status=3，views 不变；首页不显示",
+    "source": "需求 F11"
+  },
+  {
+    "id": "T-F11-06",
+    "feature": "F11 编辑商品",
+    "title": "校验不通过停留编辑页并保留用户修改",
+    "type": "异常",
+    "route": "R13 POST /items/:id/edit",
+    "precondition": "商品 4（A，在售，价格45）",
+    "steps": [
+      "A 提交标题“鼠”及其他修改后的字段"
+    ],
+    "expected": "200，仍为编辑模式提交到 /items/4/edit；仅“标题需要 2–30 个字”一条提示；回填修改后的标题、价格40、成色1、图片、描述；数据库不变",
+    "source": "R13 失败处理"
+  },
+  {
+    "id": "T-F11-07",
+    "feature": "F11 编辑商品",
+    "title": "编辑校验与发布相同，各字段非法值被拒绝",
+    "type": "异常",
+    "route": "R13 POST /items/:id/edit",
+    "precondition": "商品 4（A，在售）",
+    "steps": [
+      "逐项提交非法价格、分类、成色、图片、描述、标题"
+    ],
+    "expected": "每次 200 并显示对应提示；数据库不变",
+    "source": "需求 F11（校验同 F5）"
+  },
+  {
+    "id": "T-F11-08",
+    "feature": "F11 编辑商品",
+    "title": "他人打开或提交编辑返回 403",
+    "type": "异常",
+    "route": "R12 GET、R13 POST /items/:id/edit",
+    "precondition": "商品 4（A）",
+    "steps": [
+      "B GET /items/4/edit",
+      "B、W POST /items/4/edit"
+    ],
+    "expected": "均 403；提示“只能编辑自己发布的商品”，无编辑表单；内容和状态不变",
+    "source": "NF3、审查 R-06"
+  },
+  {
+    "id": "T-F11-09",
+    "feature": "F11 编辑商品",
+    "title": "已售出商品不能编辑",
+    "type": "异常",
+    "route": "R12 GET、R13 POST /items/:id/edit",
+    "precondition": "商品 10（A，已售出）、7（T-F7-01 后已售出）",
+    "steps": [
+      "A GET /items/10/edit",
+      "A POST /items/10/edit",
+      "A GET /items/7/edit"
+    ],
+    "expected": "均 302 /items/my，提示““已售出”的商品不能编辑”；商品 10 不变",
+    "source": "R12/R13、需求 F11"
+  },
+  {
+    "id": "T-F11-10",
+    "feature": "F11 编辑商品",
+    "title": "违规下架商品不能编辑",
+    "type": "异常",
+    "route": "R12 GET、R13 POST /items/:id/edit",
+    "precondition": "商品 14（W，违规下架）",
+    "steps": [
+      "W GET /items/14/edit",
+      "W POST /items/14/edit"
+    ],
+    "expected": "302 /items/my，提示““违规下架”的商品不能编辑”；标题、价格、状态、下架原因不变",
+    "source": "R12/R13、需求 F11"
+  },
+  {
+    "id": "T-F11-11",
+    "feature": "F11 编辑商品",
+    "title": "原分类被停用时必须改选启用分类",
+    "type": "异常",
+    "route": "R12 GET、R13 POST /items/:id/edit",
+    "precondition": "用例内把分类 6 停用；商品 13（A，在售，分类6）",
+    "steps": [
+      "A 打开 /items/13/edit",
+      "仍提交分类 6",
+      "改选分类 3 提交",
+      "恢复分类 6 启用"
+    ],
+    "expected": "编辑页 200，下拉无分类 6 且无预选；提交 6 时 200 提示“请选择有效的分类”且数据库不变；改选 3 后 302 /items/13，分类 3、状态 1",
+    "source": "需求 F11、F16 默认规则"
+  },
+  {
+    "id": "T-F11-12",
+    "feature": "F11 编辑商品",
+    "title": "未登录跳登录页、管理员 403、商品不存在 404",
+    "type": "异常",
+    "route": "R12 GET、R13 POST /items/:id/edit",
+    "precondition": "游客、管理员、A 会话",
+    "steps": [
+      "游客 GET/POST /items/4/edit",
+      "admin GET /items/4/edit",
+      "A GET/POST /items/99999/edit"
+    ],
+    "expected": "游客 302 /login?next=%2Fitems%2F4%2Fedit 与 302 /login；管理员 403；不存在 404；商品 4 不变",
+    "source": "需求 F11、审查 R-09"
+  },
+  {
+    "id": "T-F12-01",
+    "feature": "F12 私信",
+    "title": "买家点“私信卖家”新建对话",
+    "type": "正常",
+    "route": "R18 POST /items/1/chat",
+    "precondition": "W 对商品 1 无对话",
+    "steps": [
+      "W POST /items/1/chat",
+      "跟随跳转"
+    ],
+    "expected": "302 /chats/<新id>；conversations 新增 (1,4,2,0,0)；对话页标题“与 小张学长 的私信”、显示商品标题、“还没有消息，打个招呼吧”",
+    "source": "需求 F12；流程图 4.4"
+  },
+  {
+    "id": "T-F12-02",
+    "feature": "F12 私信",
+    "title": "再次点“私信卖家”回到原对话",
+    "type": "正常",
+    "route": "R18 POST /items/1/chat",
+    "precondition": "T-F12-01 已建对话；演示对话 1（B-商品1）",
+    "steps": [
+      "W 再 POST /items/1/chat",
+      "B POST /items/1/chat"
+    ],
+    "expected": "W 跳到同一对话且不新增；B 跳到 /chats/1，B 对商品 1 仍只有一个对话",
+    "source": "需求 F12 一个商品一个买家一个对话"
+  },
+  {
+    "id": "T-F12-03",
+    "feature": "F12 私信",
+    "title": "并发点两次“私信卖家”只建一个对话",
+    "type": "异常",
+    "route": "R18 POST /items/2/chat",
+    "precondition": "W 对商品 2 无对话",
+    "steps": [
+      "W 并发两次 POST /items/2/chat"
+    ],
+    "expected": "(2,4) 只有一条；两个请求都跳到同一 /chats/:id",
+    "source": "M2 conversations 唯一键"
+  },
+  {
+    "id": "T-F12-04",
+    "feature": "F12 私信",
+    "title": "不能给自己发私信",
+    "type": "异常",
+    "route": "R18 POST /items/1/chat",
+    "precondition": "商品 1 属于 A",
+    "steps": [
+      "A POST /items/1/chat"
+    ],
+    "expected": "302 /items/1；flash error“不能给自己发私信”；无 A 为买家的对话；详情页无“私信卖家”",
+    "source": "需求 F12；M2 R18 失败分支"
+  },
+  {
+    "id": "T-F12-05",
+    "feature": "F12 私信",
+    "title": "已售出、已下架、违规下架、卖家封禁的商品不能新建对话",
+    "type": "异常",
+    "route": "R18 POST /items/3、6、14、15/chat",
+    "precondition": "B 对这些商品无对话",
+    "steps": [
+      "B 依次 POST /items/{3,6,14,15}/chat"
+    ],
+    "expected": "均 302 /items/:id 并提示“宝贝已下架，不能发起新的私信”；不新建对话",
+    "source": "流程图 4.4“商品在售且卖家未被封禁?”否分支"
+  },
+  {
+    "id": "T-F12-06",
+    "feature": "F12 私信",
+    "title": "买家发送消息，卖家未读数加 1",
+    "type": "正常",
+    "route": "R21 POST /chats/1/messages",
+    "precondition": "对话 1（买家 B、卖家 A）",
+    "steps": [
+      "B POST /chats/1/messages",
+      "跟随跳转"
+    ],
+    "expected": "302 /chats/1#bottom；private_messages 加 1 且 sender=3；seller_unread 加 1，buyer_unread=0；last_message_at 更新；新消息在最下面",
+    "source": "需求 F12"
+  },
+  {
+    "id": "T-F12-07",
+    "feature": "F12 私信",
+    "title": "导航栏显示未读私信总数",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "T-F12-06 后 A 未读 3",
+    "steps": [
+      "A GET /",
+      "W GET /"
+    ],
+    "expected": "A 导航“私信”红点 3（与数据库一致）；W 无红点",
+    "source": "需求 F12 未读提醒"
+  },
+  {
+    "id": "T-F12-08",
+    "feature": "F12 私信",
+    "title": "我的私信列表",
+    "type": "正常",
+    "route": "R19 GET /chats",
+    "precondition": "A 有对话 1、2 和 W 新建的对话",
+    "steps": [
+      "A GET /chats"
+    ],
+    "expected": "200；对话 1 显示李同学、商品标题、最后一条消息、未读 2、时间；对话 2 显示五五开和未读 1；新对话显示“还没有消息”；按最后消息时间倒序",
+    "source": "需求 F12 列表"
+  },
+  {
+    "id": "T-F12-09",
+    "feature": "F12 私信",
+    "title": "打开对话后自己这一侧未读清零",
+    "type": "正常",
+    "route": "R20 GET /chats/1",
+    "precondition": "对话 1 seller_unread=2",
+    "steps": [
+      "A GET /chats/1",
+      "A GET /chats"
+    ],
+    "expected": "200；seller_unread=0、buyer_unread 不变；导航红点剩 1；标题“与 李同学 的私信”；消息按时间先后；列表对话 1 无红点",
+    "source": "需求 F12；M2 R20"
+  },
+  {
+    "id": "T-F12-10",
+    "feature": "F12 私信",
+    "title": "卖家回复后买家看到、未读加 1 后打开清零",
+    "type": "正常",
+    "route": "R21 POST /chats/1/messages；R20 GET /chats/1",
+    "precondition": "对话 1",
+    "steps": [
+      "A 回复",
+      "B GET /",
+      "B GET /chats/1"
+    ],
+    "expected": "buyer_unread=1，B 导航显示 1；打开后看到回复，buyer_unread=0，导航无红点",
+    "source": "需求 F12"
+  },
+  {
+    "id": "T-F12-11",
+    "feature": "F12 私信",
+    "title": "商品下架后已有对话仍可查看和发送，无对话者不能新建",
+    "type": "正常",
+    "route": "R14、R18 POST /items/4/chat、R21 POST /chats/2/messages",
+    "precondition": "对话 2（W-商品4）",
+    "steps": [
+      "A 下架商品 4",
+      "W POST /items/4/chat",
+      "W 发消息",
+      "B POST /items/4/chat"
+    ],
+    "expected": "W 回到 /chats/2，页面标“已下架”；发送成功，消息数与卖家未读加 1；B 提示“宝贝已下架，不能发起新的私信”且不建对话",
+    "source": "需求 F12 确认的默认规则；流程图 4.4"
+  },
+  {
+    "id": "T-F12-12",
+    "feature": "F12 私信",
+    "title": "第三人查看或发送对话返回 403",
+    "type": "异常",
+    "route": "R20 GET /chats/1；R21 POST /chats/1/messages",
+    "precondition": "W 不是对话 1 的参与方",
+    "steps": [
+      "W GET /chats/1",
+      "W POST /chats/1/messages"
+    ],
+    "expected": "均 403；提示只能查看自己的私信且不泄露消息内容；消息数与未读数不变",
+    "source": "审查 R-07；M2 R20/R21"
+  },
+  {
+    "id": "T-F12-13",
+    "feature": "F12 私信",
+    "title": "空消息或只有空格时提示且不写入",
+    "type": "异常",
+    "route": "R21 POST /chats/1/messages",
+    "precondition": "对话 1",
+    "steps": [
+      "B 发送空内容",
+      "B 发送空格"
+    ],
+    "expected": "200 停留对话页，提示“消息需要 1–500 个字”；private_messages 不增加",
+    "source": "需求 F12 校验"
+  },
+  {
+    "id": "T-F12-14",
+    "feature": "F12 私信",
+    "title": "边界：500 个字可以发送",
+    "type": "正常",
+    "route": "R21 POST /chats/1/messages",
+    "precondition": "对话 1",
+    "steps": [
+      "B 发送 500 字"
+    ],
+    "expected": "302 /chats/1#bottom；数据库保存 500 字",
+    "source": "需求 F12 边界"
+  },
+  {
+    "id": "T-F12-15",
+    "feature": "F12 私信",
+    "title": "501 个字提示并保留内容",
+    "type": "异常",
+    "route": "R21 POST /chats/1/messages",
+    "precondition": "对话 1",
+    "steps": [
+      "B 发送 501 字"
+    ],
+    "expected": "200 并提示“消息需要 1–500 个字”；textarea 保留原内容；不写入",
+    "source": "需求 F12 边界"
+  },
+  {
+    "id": "T-F12-16",
+    "feature": "F12 私信",
+    "title": "对话不存在显示 404",
+    "type": "异常",
+    "route": "R20 GET /chats/:id；R21",
+    "precondition": "无",
+    "steps": [
+      "B GET /chats/99999",
+      "B POST /chats/99999/messages",
+      "B GET /chats/abc"
+    ],
+    "expected": "均 404；无 conversation_id=99999 消息",
+    "source": "M2 R20 失败分支"
+  },
+  {
+    "id": "T-F12-17",
+    "feature": "F12 私信",
+    "title": "未登录访问私信跳到登录页",
+    "type": "异常",
+    "route": "R19、R20、R18",
+    "precondition": "游客",
+    "steps": [
+      "游客 GET /chats",
+      "游客 GET /chats/1",
+      "游客 POST /items/5/chat",
+      "游客 GET /items/5"
+    ],
+    "expected": "302 /login?next=%2Fchats、/login?next=%2Fchats%2F1、/login…；不新建对话；详情页“私信卖家”为登录链接",
+    "source": "NF4"
+  },
+  {
+    "id": "T-F12-18",
+    "feature": "F12 私信",
+    "title": "管理员不能使用私信",
+    "type": "异常",
+    "route": "R19、R20、R18",
+    "precondition": "admin 已登录",
+    "steps": [
+      "admin GET /chats",
+      "admin GET /chats/1",
+      "admin POST /items/5/chat",
+      "admin GET /"
+    ],
+    "expected": "均 403 且不建对话；导航栏无“私信”入口",
+    "source": "需求 管理员角色"
+  },
+  {
+    "id": "T-F12-19",
+    "feature": "F12 私信",
+    "title": "私信中的 <script> 被转义",
+    "type": "异常",
+    "route": "R21 POST /chats/1/messages；R19",
+    "precondition": "对话 1",
+    "steps": [
+      "B 发送 <script>alert(1)</script>",
+      "A GET /chats"
+    ],
+    "expected": "数据库原样保存；对话页和列表“最后一条消息”均显示转义文本，无可执行 <script>alert",
+    "source": "审查 R-08"
+  },
+  {
+    "id": "T-F12-20",
+    "feature": "F12 私信",
+    "title": "对不存在的商品发起私信",
+    "type": "异常",
+    "route": "R18 POST /items/99999/chat",
+    "precondition": "无",
+    "steps": [
+      "B POST /items/99999/chat"
+    ],
+    "expected": "404 页面不存在；不新建对话",
+    "source": "M2 R18 异常输入"
+  },
+  {
+    "id": "T-F12-21",
+    "feature": "F12 私信",
+    "title": "商品卖出后已有对话仍可用，无对话的新用户不能新建",
+    "type": "正常",
+    "route": "R14、R20、R21、R03、R18",
+    "precondition": "对话 1；学号 2023001005 未注册",
+    "steps": [
+      "A 标记商品 1 已售出",
+      "B GET /chats/1 并发送“卖掉了吗”",
+      "注册并登录新用户 sunqi_f12",
+      "新用户 POST /items/1/chat"
+    ],
+    "expected": "对话页 200 标“已售出”，历史消息与输入框在，发送成功且卖家未读加 1；新用户 302 /items/1 提示“宝贝已下架，不能发起新的私信”，不建对话",
+    "source": "需求 F12 确认的默认规则；流程图 4.4"
+  },
+  {
+    "id": "T-F13-01",
+    "feature": "F13 分类管理",
+    "title": "分类管理页列出全部分类（含停用）并按排序号排列",
+    "type": "正常",
+    "route": "A01 GET /admin；A02 GET /admin/categories",
+    "precondition": "seed 数据；admin 已登录",
+    "steps": [
+      "admin 访问 /admin",
+      "admin 与 zhangsan 访问首页看导航",
+      "admin 访问 /admin/categories"
+    ],
+    "expected": "/admin 302 到 /admin/categories；仅管理员导航有“管理后台”；页面 200，8 个分类按 sort_order 排列（票券卡券 70 在 其他 999 之前），票券卡券行显示停用/商品数0/“启用”按钮，教材书籍行显示启用/商品数3",
+    "source": "需求 F13；M2 A01/A02"
+  },
+  {
+    "id": "T-F13-02",
+    "feature": "F13 分类管理",
+    "title": "新增分类后出现在首页导航和发布页下拉框，顺序与排序号一致",
+    "type": "正常",
+    "route": "A03 POST /admin/categories；R01；R08",
+    "precondition": "T-F13-01 后",
+    "steps": [
+      "admin 提交 name=电子票务 sortOrder=15",
+      "查看分类管理页、游客首页、zhangsan 发布页"
+    ],
+    "expected": "302 /admin/categories；categories 新增 电子票务/15/启用；提示“已新增分类“电子票务””；首页导航与发布页下拉框顺序 教材书籍→电子票务→数码电子",
+    "source": "需求 F13"
+  },
+  {
+    "id": "T-F13-03",
+    "feature": "F13 分类管理",
+    "title": "名称 1 字、10 字，排序号 0、999 边界值可新增",
+    "type": "正常",
+    "route": "A03 POST /admin/categories",
+    "precondition": "T-F13-02 后",
+    "steps": [
+      "新增 书/0",
+      "新增 一二三四五六七八九十/999",
+      "查看分类管理页"
+    ],
+    "expected": "均 302 成功，数据库值正确；“书”排第一、10 字名称排最后；分类总数 11",
+    "source": "需求 F13 边界值"
+  },
+  {
+    "id": "T-F13-04",
+    "feature": "F13 分类管理",
+    "title": "名称为空或只有空格时不能新增，排序号保留",
+    "type": "异常",
+    "route": "A03 POST /admin/categories",
+    "precondition": "T-F13-03 后",
+    "steps": [
+      "提交 name='' sortOrder=55",
+      "提交 name='   ' sortOrder=55"
+    ],
+    "expected": "200 停留分类管理页，提示“分类名称需要 1–10 个字”，排序号 55 保留；categories 行数不变",
+    "source": "需求 F13；M2 A03 失败分支"
+  },
+  {
+    "id": "T-F13-05",
+    "feature": "F13 分类管理",
+    "title": "名称 11 字时不能新增，已填内容保留",
+    "type": "异常",
+    "route": "A03 POST /admin/categories",
+    "precondition": "同上",
+    "steps": [
+      "提交 11 字名称 sortOrder=56"
+    ],
+    "expected": "200，提示名称长度错误，名称与排序号保留，行数不变",
+    "source": "需求 F13 边界值"
+  },
+  {
+    "id": "T-F13-06",
+    "feature": "F13 分类管理",
+    "title": "新增时与已有分类重名（含停用分类、前后空格）被拒绝",
+    "type": "异常",
+    "route": "A03 POST /admin/categories",
+    "precondition": "同上",
+    "steps": [
+      "新增 数码电子",
+      "新增 票券卡券",
+      "新增 ' 其他 '"
+    ],
+    "expected": "200 并提示“分类名称“xx”已存在”，内容保留；行数不变，数码电子仍只 1 条",
+    "source": "需求 F13 重名规则；M2 A03"
+  },
+  {
+    "id": "T-F13-07",
+    "feature": "F13 分类管理",
+    "title": "排序号 -1、1000、1.5、abc、空 被拒绝",
+    "type": "异常",
+    "route": "A03 POST /admin/categories",
+    "precondition": "同上",
+    "steps": [
+      "分别以 5 种非法排序号提交 name=排序测试"
+    ],
+    "expected": "每次 200 并提示“排序号需要是 0–999 的整数”，名称保留；数据库无“排序测试”",
+    "source": "需求 F13 排序号规则"
+  },
+  {
+    "id": "T-F13-08",
+    "feature": "F13 分类管理",
+    "title": "修改分类名称和排序号后首页导航和商品详情随之变化",
+    "type": "正常",
+    "route": "A04 POST /admin/categories/:id/edit；R01；R11",
+    "precondition": "同上",
+    "steps": [
+      "把分类 7 改为 其他闲置/5",
+      "查看首页与商品 16 详情"
+    ],
+    "expected": "302；分类 7 = 其他闲置/5；提示“分类已修改”；导航 书→其他闲置→教材书籍，无“其他”；商品 16 显示新名称",
+    "source": "需求 F13"
+  },
+  {
+    "id": "T-F13-09",
+    "feature": "F13 分类管理",
+    "title": "只改排序号、名称不变时不算重名",
+    "type": "正常",
+    "route": "A04 POST /admin/categories/:id/edit",
+    "precondition": "T-F13-08 后",
+    "steps": [
+      "分类 7 名称不变，排序号改 70",
+      "再改回 其他"
+    ],
+    "expected": "均保存成功，最终分类 7 = 其他/70",
+    "source": "需求 F13 重名规则"
+  },
+  {
+    "id": "T-F13-10",
+    "feature": "F13 分类管理",
+    "title": "修改为与其他分类重名被拒绝，填写内容保留",
+    "type": "异常",
+    "route": "A04 POST /admin/categories/:id/edit",
+    "precondition": "同上",
+    "steps": [
+      "分类 7 改为 教材书籍/3"
+    ],
+    "expected": "200，提示“分类名称“教材书籍”已存在”，该行保留填写值；数据库不变",
+    "source": "需求 F13；M2 A04"
+  },
+  {
+    "id": "T-F13-11",
+    "feature": "F13 分类管理",
+    "title": "修改时名称为空、超长或排序号不合法被拒绝",
+    "type": "异常",
+    "route": "A04 POST /admin/categories/:id/edit",
+    "precondition": "同上",
+    "steps": [
+      "依次提交空名称、11 字、排序号 1000、-1、2.5"
+    ],
+    "expected": "各自提示对应错误，分类 7 不变",
+    "source": "需求 F13；M2 A04 同 A03"
+  },
+  {
+    "id": "T-F13-12",
+    "feature": "F13 分类管理",
+    "title": "修改、停用、删除不存在的分类显示 404",
+    "type": "异常",
+    "route": "A04/A05/A06",
+    "precondition": "同上",
+    "steps": [
+      "对 id=9999、abc 提交修改/停用/删除"
+    ],
+    "expected": "均 404，数据库无新增",
+    "source": "M2 A05/A06 失败分支"
+  },
+  {
+    "id": "T-F13-13",
+    "feature": "F13 分类管理",
+    "title": "停用分类后首页导航和发布页不显示，已有商品照常显示和被搜索",
+    "type": "正常",
+    "route": "A05 POST /admin/categories/:id/toggle；R01；R08；R11",
+    "precondition": "同上",
+    "steps": [
+      "停用 数码电子",
+      "查看首页、发布页、搜索“罗技”、商品 4 详情"
+    ],
+    "expected": "is_enabled=0，提示“分类状态已切换”；导航和下拉框无数码电子；首页仍 11 件；搜索罗技 1 件；商品 4 详情显示数码电子",
+    "source": "需求 F13 停用规则"
+  },
+  {
+    "id": "T-F13-14",
+    "feature": "F13 分类管理",
+    "title": "不能用停用的分类发布商品",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "数码电子已停用",
+    "steps": [
+      "zhangsan 以停用分类 id 提交发布"
+    ],
+    "expected": "200 停留发布页，提示“请选择有效的分类”，标题保留，items 行数不变",
+    "source": "需求 F13/F5；流程图 4.2 V2 否分支"
+  },
+  {
+    "id": "T-F13-15",
+    "feature": "F13 分类管理",
+    "title": "重新启用分类后恢复显示",
+    "type": "正常",
+    "route": "A05 POST /admin/categories/:id/toggle",
+    "precondition": "T-F13-13 后",
+    "steps": [
+      "启用 数码电子",
+      "查看首页与发布页"
+    ],
+    "expected": "is_enabled=1；导航中位于电子票务与生活用品之间；下拉框恢复",
+    "source": "需求 F13"
+  },
+  {
+    "id": "T-F13-16",
+    "feature": "F13 分类管理",
+    "title": "删除下面有商品的分类被拒绝，提示只能停用",
+    "type": "异常",
+    "route": "A06 POST /admin/categories/:id/delete",
+    "precondition": "同上",
+    "steps": [
+      "删除分类 1"
+    ],
+    "expected": "302 回分类管理页，提示“该分类下还有商品，只能停用”；分类 1 及 3 件商品不变",
+    "source": "需求 F13 删除规则；M2 A06"
+  },
+  {
+    "id": "T-F13-17",
+    "feature": "F13 分类管理",
+    "title": "删除没有商品的分类成功",
+    "type": "正常",
+    "route": "A06 POST /admin/categories/:id/delete",
+    "precondition": "同上",
+    "steps": [
+      "删除 票券卡券",
+      "删除 电子票务"
+    ],
+    "expected": "提示“分类已删除”，两条记录被删除，首页导航无电子票务",
+    "source": "需求 F13"
+  },
+  {
+    "id": "T-F13-18",
+    "feature": "F13 分类管理",
+    "title": "普通用户访问和操作分类管理返回 403，数据不变",
+    "type": "异常",
+    "route": "A01–A06",
+    "precondition": "zhangsan 已登录",
+    "steps": [
+      "普通用户访问 /admin、/admin/categories",
+      "提交新增、修改、停用、删除"
+    ],
+    "expected": "均 403，提示“只有管理员可以访问管理后台”；分类数据不变",
+    "source": "NF4"
+  },
+  {
+    "id": "T-F13-19",
+    "feature": "F13 分类管理",
+    "title": "游客访问和操作分类管理先跳登录",
+    "type": "异常",
+    "route": "A01–A05",
+    "precondition": "未登录客户端",
+    "steps": [
+      "游客访问 /admin/categories、/admin",
+      "提交新增、停用"
+    ],
+    "expected": "302 /login（带 next），数据不变",
+    "source": "NF4"
+  },
+  {
+    "id": "T-F14-01",
+    "feature": "F14 用户管理",
+    "title": "用户列表显示全部普通用户，不含管理员，注册时间新的在前",
+    "type": "正常",
+    "route": "A07 GET /admin/users",
+    "precondition": "seed 数据",
+    "steps": [
+      "admin 访问 /admin/users"
+    ],
+    "expected": "200；顺序 zhaoliu→wangwu→lisi→zhangsan；不含 admin；各列信息正确（zhaoliu 已封禁、商品数 1；lisi 商品数 5 正常）；4 个详情链接",
+    "source": "需求 F14"
+  },
+  {
+    "id": "T-F14-02",
+    "feature": "F14 用户管理",
+    "title": "按学号搜索用户",
+    "type": "正常",
+    "route": "A07 GET /admin/users?q=",
+    "precondition": "同上",
+    "steps": [
+      "q=2023001002"
+    ],
+    "expected": "只显示 lisi，搜索框保留关键字",
+    "source": "需求 F14"
+  },
+  {
+    "id": "T-F14-03",
+    "feature": "F14 用户管理",
+    "title": "按用户名搜索用户",
+    "type": "正常",
+    "route": "A07",
+    "precondition": "同上",
+    "steps": [
+      "q=wang"
+    ],
+    "expected": "只显示 wangwu",
+    "source": "需求 F14"
+  },
+  {
+    "id": "T-F14-04",
+    "feature": "F14 用户管理",
+    "title": "按昵称搜索用户",
+    "type": "正常",
+    "route": "A07",
+    "precondition": "同上",
+    "steps": [
+      "q=同学",
+      "q=小张"
+    ],
+    "expected": "分别只显示 李同学、zhangsan",
+    "source": "需求 F14"
+  },
+  {
+    "id": "T-F14-05",
+    "feature": "F14 用户管理",
+    "title": "搜索无结果提示“没有找到相关用户”",
+    "type": "异常",
+    "route": "A07",
+    "precondition": "同上",
+    "steps": [
+      "q=zzzz、admin、%、含单引号"
+    ],
+    "expected": "均提示“没有找到相关用户”，不显示表格，不报错；% 不作通配符",
+    "source": "需求 F14；审查 R-05"
+  },
+  {
+    "id": "T-F14-06",
+    "feature": "F14 用户管理",
+    "title": "用户详情显示该用户全部状态商品和操作入口",
+    "type": "正常",
+    "route": "A08 GET /admin/users/:id",
+    "precondition": "同上",
+    "steps": [
+      "访问 /admin/users/4"
+    ],
+    "expected": "显示五五开信息、发布的商品（5）含四种状态；违规商品显示原因；8/11/6 有违规下架表单，14 有恢复，3 无操作；有封禁表单",
+    "source": "需求 F14"
+  },
+  {
+    "id": "T-F14-07",
+    "feature": "F14 用户管理",
+    "title": "已封禁用户详情显示封禁状态和解封入口",
+    "type": "正常",
+    "route": "A08",
+    "precondition": "同上",
+    "steps": [
+      "访问 /admin/users/5"
+    ],
+    "expected": "显示已封禁和原因、解封按钮，无封禁表单；显示在售商品 15",
+    "source": "需求 F14/F16"
+  },
+  {
+    "id": "T-F14-08",
+    "feature": "F14 用户管理",
+    "title": "查看管理员或不存在用户详情显示 404",
+    "type": "异常",
+    "route": "A08",
+    "precondition": "同上",
+    "steps": [
+      "访问 /admin/users/1、9999、abc"
+    ],
+    "expected": "均 404，显示“页面不存在”",
+    "source": "M2 A08"
+  },
+  {
+    "id": "T-F14-09",
+    "feature": "F14 用户管理",
+    "title": "普通用户访问用户管理 403，游客跳登录",
+    "type": "异常",
+    "route": "A07/A08",
+    "precondition": "同上",
+    "steps": [
+      "普通用户、游客分别访问列表和详情"
+    ],
+    "expected": "普通用户 403；游客 302 /login",
+    "source": "NF4"
+  },
+  {
+    "id": "T-F14-10",
+    "feature": "F14 用户管理",
+    "title": "后台不能修改用户学号、姓名、用户名和密码",
+    "type": "异常",
+    "route": "A08；POST /admin/users/2/edit",
+    "precondition": "同上",
+    "steps": [
+      "查看详情页表单",
+      "POST /admin/users/2/edit"
+    ],
+    "expected": "无相应输入框；该路由 404；users id=2 不变",
+    "source": "需求 F14 规则"
+  },
+  {
+    "id": "T-F15-01",
+    "feature": "F15 违规下架",
+    "title": "管理员在商品详情页看到违规下架/恢复入口，普通用户看不到",
+    "type": "正常",
+    "route": "R11 GET /items/:id",
+    "precondition": "seed 数据",
+    "steps": [
+      "admin 查看商品 1、6、14、3",
+      "zhangsan 查看商品 1"
+    ],
+    "expected": "1、6 有下架表单（back=/items/1）；14 显示原因和“恢复商品”；3 无入口；普通用户无入口",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-02",
+    "feature": "F15 违规下架",
+    "title": "管理员把在售商品设为违规下架并写操作记录",
+    "type": "正常",
+    "route": "A12 POST /admin/items/:id/takedown",
+    "precondition": "同上",
+    "steps": [
+      "admin 对商品 1 提交原因“涉嫌倒卖盗版教材”，back=/items/1"
+    ],
+    "expected": "302 /items/1；商品 1 状态 4、原因保存；提示已违规下架；详情显示原因与恢复入口；admin_logs +1（takedown/item/1/原因）",
+    "source": "需求 F15；NF10"
+  },
+  {
+    "id": "T-F15-03",
+    "feature": "F15 违规下架",
+    "title": "违规下架后首页、分类、搜索、个人主页都看不到",
+    "type": "正常",
+    "route": "R01；R07",
+    "precondition": "T-F15-02 后",
+    "steps": [
+      "查看首页、分类 1、搜索“高等数学”、zhangsan 主页"
+    ],
+    "expected": "首页 10 件无高数；分类 1 仅黄皮书；搜索提示无结果；主页不显示",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-04",
+    "feature": "F15 违规下架",
+    "title": "其他人打开违规商品详情显示“宝贝已下架”",
+    "type": "正常",
+    "route": "R11",
+    "precondition": "同上",
+    "steps": [
+      "游客、lisi 打开商品 1"
+    ],
+    "expected": "显示“宝贝已下架”，不显示描述",
+    "source": "需求 F2/F15"
+  },
+  {
+    "id": "T-F15-05",
+    "feature": "F15 违规下架",
+    "title": "发布人看到违规下架及原因，无编辑和上架入口",
+    "type": "正常",
+    "route": "R11；R10",
+    "precondition": "同上",
+    "steps": [
+      "zhangsan 打开商品 1 与我的发布"
+    ],
+    "expected": "显示“违规下架：涉嫌倒卖盗版教材”与下架原因；无编辑/上架/下架/售出按钮",
+    "source": "需求 F15/F6"
+  },
+  {
+    "id": "T-F15-06",
+    "feature": "F15 违规下架",
+    "title": "发布人不能编辑或重新上架违规商品",
+    "type": "异常",
+    "route": "R12/R13/R14",
+    "precondition": "同上",
+    "steps": [
+      "打开编辑页、提交编辑、执行 on/sold/off"
+    ],
+    "expected": "都跳回我的发布并提示不能编辑/不能执行；标题不变，状态仍 4",
+    "source": "需求 F15/F7/F11"
+  },
+  {
+    "id": "T-F15-07",
+    "feature": "F15 违规下架",
+    "title": "违规下架后已有想要、留言和私信保留",
+    "type": "正常",
+    "route": "R20；R11",
+    "precondition": "同上",
+    "steps": [
+      "查询 favorites、messages",
+      "lisi 打开对话 1",
+      "发布人看详情"
+    ],
+    "expected": "想要 2 条、留言 2 条仍在；对话历史可见；发布人仍看到留言",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-08",
+    "feature": "F15 违规下架",
+    "title": "违规商品列表显示商品、原因、时间和操作人",
+    "type": "正常",
+    "route": "A11 GET /admin/items",
+    "precondition": "同上",
+    "steps": [
+      "访问 /admin/items"
+    ],
+    "expected": "200；高数和防晒喷雾两行含发布人、原因、时间、操作人 admin；最新的在前",
+    "source": "需求 F15；NF10"
+  },
+  {
+    "id": "T-F15-09",
+    "feature": "F15 违规下架",
+    "title": "恢复违规商品变回已下架，由发布人重新上架",
+    "type": "正常",
+    "route": "A13 POST /admin/items/:id/restore；R14",
+    "precondition": "同上",
+    "steps": [
+      "恢复商品 1（back=/admin/items）",
+      "zhangsan 重新上架"
+    ],
+    "expected": "状态 3、原因清空，写 restore 记录；我的发布显示已下架可编辑/上架；上架后首页恢复 11 件",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-10",
+    "feature": "F15 违规下架",
+    "title": "从用户详情页把已下架商品设为违规下架",
+    "type": "正常",
+    "route": "A12；A08",
+    "precondition": "同上",
+    "steps": [
+      "对商品 6 提交下架，back=/admin/users/4"
+    ],
+    "expected": "跳回用户详情；商品 6 3→4 原因保存；显示恢复按钮",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-11",
+    "feature": "F15 违规下架",
+    "title": "下架原因 2 字和 100 字可以通过",
+    "type": "正常",
+    "route": "A12；A13",
+    "precondition": "同上",
+    "steps": [
+      "商品 7 原因“违规”",
+      "商品 13 原因 100 字",
+      "恢复并重新上架"
+    ],
+    "expected": "均成功，原因长度正确；收尾后均在售",
+    "source": "需求 F15 边界值"
+  },
+  {
+    "id": "T-F15-12",
+    "feature": "F15 违规下架",
+    "title": "下架原因为空、1 字、101 字、只有空格被拒绝",
+    "type": "异常",
+    "route": "A12",
+    "precondition": "同上",
+    "steps": [
+      "对商品 16 提交 4 种非法原因"
+    ],
+    "expected": "跳回 /items/16 提示“下架原因需要 2–100 个字”；商品仍在售；admin_logs 不变",
+    "source": "需求 F15；流程图失败分支"
+  },
+  {
+    "id": "T-F15-13",
+    "feature": "F15 违规下架",
+    "title": "已售出商品不能违规下架",
+    "type": "异常",
+    "route": "A12",
+    "precondition": "同上",
+    "steps": [
+      "对商品 3 提交下架"
+    ],
+    "expected": "提示已售出商品不能违规下架；状态不变；无记录",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-14",
+    "feature": "F15 违规下架",
+    "title": "已违规下架商品不能重复下架",
+    "type": "异常",
+    "route": "A12",
+    "precondition": "同上",
+    "steps": [
+      "对商品 14 提交下架"
+    ],
+    "expected": "提示不能违规下架；原因不变；无记录",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-15",
+    "feature": "F15 违规下架",
+    "title": "恢复非违规下架商品被拒绝",
+    "type": "异常",
+    "route": "A13",
+    "precondition": "同上",
+    "steps": [
+      "恢复商品 16"
+    ],
+    "expected": "提示“该商品不是违规下架状态”；仍在售；无记录",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F15-16",
+    "feature": "F15 违规下架",
+    "title": "下架或恢复不存在商品显示 404",
+    "type": "异常",
+    "route": "A12/A13",
+    "precondition": "同上",
+    "steps": [
+      "对 9999、abc 提交"
+    ],
+    "expected": "均 404，无记录",
+    "source": "M2 A12/A13"
+  },
+  {
+    "id": "T-F15-17",
+    "feature": "F15 违规下架",
+    "title": "back 参数只允许站内地址",
+    "type": "异常",
+    "route": "A12",
+    "precondition": "同上",
+    "steps": [
+      "back=https://evil.com、//evil.com、/\\evil.com、空、/admin/items"
+    ],
+    "expected": "外站与空都跳 /，站内地址正常跳回；商品 16 仍在售",
+    "source": "NF 安全；M2 A12"
+  },
+  {
+    "id": "T-F15-18",
+    "feature": "F15 违规下架",
+    "title": "普通用户和游客不能违规下架或恢复",
+    "type": "异常",
+    "route": "A11/A12/A13",
+    "precondition": "同上",
+    "steps": [
+      "普通用户、发布人、游客分别提交下架/恢复/访问列表"
+    ],
+    "expected": "普通用户 403，游客跳登录；状态与记录不变",
+    "source": "NF4"
+  },
+  {
+    "id": "T-F15-19",
+    "feature": "F15 违规下架",
+    "title": "没有违规商品时提示“目前没有违规下架的商品”",
+    "type": "正常",
+    "route": "A11",
+    "precondition": "同上",
+    "steps": [
+      "恢复商品 14、6 后访问列表"
+    ],
+    "expected": "显示空列表提示；数据库无状态 4 商品",
+    "source": "需求 F15"
+  },
+  {
+    "id": "T-F16-01",
+    "feature": "F16 封禁用户",
+    "title": "管理员封禁用户，写入原因、时间和操作记录",
+    "type": "正常",
+    "route": "A09 POST /admin/users/:id/ban",
+    "precondition": "seed 数据（F15 收尾后）",
+    "steps": [
+      "封禁 wangwu，原因“多次发布虚假商品信息”"
+    ],
+    "expected": "跳回用户详情；status 0、原因与时间保存；提示“已封禁用户“五五开””；列表显示已封禁；ban 记录 +1；商品状态不变",
+    "source": "需求 F16；NF10"
+  },
+  {
+    "id": "T-F16-02",
+    "feature": "F16 封禁用户",
+    "title": "被封禁用户不能登录并看到封禁原因",
+    "type": "异常",
+    "route": "R05 POST /login",
+    "precondition": "wangwu 已封禁",
+    "steps": [
+      "wangwu、zhaoliu 用正确密码登录"
+    ],
+    "expected": "200 停留登录页，提示封禁及原因，保留用户名；未登录成功",
+    "source": "需求 F4/F16"
+  },
+  {
+    "id": "T-F16-03",
+    "feature": "F16 封禁用户",
+    "title": "被封禁用户商品从首页、分类和搜索中隐藏",
+    "type": "正常",
+    "route": "R01",
+    "precondition": "同上",
+    "steps": [
+      "查看首页、搜索“羽毛球”、运动户外分类"
+    ],
+    "expected": "首页 9 件；搜索无结果；运动户外只剩瑜伽垫",
+    "source": "需求 F16"
+  },
+  {
+    "id": "T-F16-04",
+    "feature": "F16 封禁用户",
+    "title": "被封禁用户主页显示已封禁，商品详情对他人显示已下架",
+    "type": "正常",
+    "route": "R07；R11",
+    "precondition": "同上",
+    "steps": [
+      "游客看主页 4",
+      "lisi 与 admin 打开商品 11"
+    ],
+    "expected": "主页显示“该用户已被封禁”无商品；他人看到“宝贝已下架”；管理员正常显示并提示卖家已被封禁",
+    "source": "需求 F2/F10/F16"
+  },
+  {
+    "id": "T-F16-05",
+    "feature": "F16 封禁用户",
+    "title": "被封禁用户已发留言和私信保留",
+    "type": "正常",
+    "route": "R11；R20",
+    "precondition": "同上",
+    "steps": [
+      "查看商品 5 留言、对话 2"
+    ],
+    "expected": "留言与私信都可见，数据库记录仍在",
+    "source": "需求 F16"
+  },
+  {
+    "id": "T-F16-06",
+    "feature": "F16 封禁用户",
+    "title": "被封禁用户学号仍被占用，不能重新注册",
+    "type": "异常",
+    "route": "R03 POST /register",
+    "precondition": "同上",
+    "steps": [
+      "用 2023001003 注册 wangwu_new"
+    ],
+    "expected": "停留注册页提示“该学号已注册”；users 行数不变",
+    "source": "需求 F3/F16"
+  },
+  {
+    "id": "T-F16-07",
+    "feature": "F16 封禁用户",
+    "title": "重复封禁已封禁用户时提示，原因不覆盖",
+    "type": "异常",
+    "route": "A09",
+    "precondition": "同上",
+    "steps": [
+      "再次封禁 wangwu"
+    ],
+    "expected": "跳回详情，提示“该用户已经是封禁状态”；原因不变；无记录",
+    "source": "需求 F16"
+  },
+  {
+    "id": "T-F16-08",
+    "feature": "F16 封禁用户",
+    "title": "解封后可正常登录，商品恢复显示",
+    "type": "正常",
+    "route": "A10 POST /admin/users/:id/unban",
+    "precondition": "同上",
+    "steps": [
+      "解封 wangwu",
+      "wangwu 登录、访问我的发布、首页与主页"
+    ],
+    "expected": "status 1、原因与时间清空；提示已解封；unban 记录 +1；可登录；首页 11 件；主页显示 2 件在售",
+    "source": "需求 F16；NF10"
+  },
+  {
+    "id": "T-F16-09",
+    "feature": "F16 封禁用户",
+    "title": "解封未封禁用户时提示，不写记录",
+    "type": "异常",
+    "route": "A10",
+    "precondition": "同上",
+    "steps": [
+      "再解封 wangwu"
+    ],
+    "expected": "提示“该用户没有被封禁”；无记录",
+    "source": "需求 F16"
+  },
+  {
+    "id": "T-F16-10",
+    "feature": "F16 封禁用户",
+    "title": "封禁原因为空、1 字、101 字、只有空格被拒绝",
+    "type": "异常",
+    "route": "A09",
+    "precondition": "同上",
+    "steps": [
+      "对 lisi 提交 4 种非法原因"
+    ],
+    "expected": "跳回详情提示“封禁原因需要 2–100 个字”；lisi 仍正常在线；无记录",
+    "source": "需求 F16；流程图失败分支"
+  },
+  {
+    "id": "T-F16-11",
+    "feature": "F16 封禁用户",
+    "title": "封禁原因 2 字和 100 字可以通过",
+    "type": "正常",
+    "route": "A09/A10",
+    "precondition": "同上",
+    "steps": [
+      "原因“违规”封禁 lisi",
+      "解封后用 100 字原因封禁",
+      "解封并重新登录"
+    ],
+    "expected": "均成功，原因正确；收尾后 lisi 正常可登录",
+    "source": "需求 F16 边界值"
+  },
+  {
+    "id": "T-F16-12",
+    "feature": "F16 封禁用户",
+    "title": "不能封禁管理员（包括自己）",
+    "type": "异常",
+    "route": "A09 POST /admin/users/:id/ban",
+    "precondition": "额外插入管理员 id=90 admin2",
+    "steps": [
+      "封禁 id=1",
+      "封禁 id=90"
+    ],
+    "expected": "均被拒绝，返回 404 页面不存在（与 A08 管理员账号一致）；两个管理员仍正常；无记录；后台可访问；列表不显示 admin2",
+    "source": "需求 F16 规则；M2 A08/A09；流程图 4.5 V2 否分支"
+  },
+  {
+    "id": "T-F16-13",
+    "feature": "F16 封禁用户",
+    "title": "封禁或解封不存在用户显示 404",
+    "type": "异常",
+    "route": "A09/A10",
+    "precondition": "同上",
+    "steps": [
+      "对 9999、abc 提交"
+    ],
+    "expected": "均 404，无记录",
+    "source": "流程图 4.5 V2 否分支"
+  },
+  {
+    "id": "T-F16-14",
+    "feature": "F16 封禁用户",
+    "title": "普通用户和游客不能封禁或解封",
+    "type": "异常",
+    "route": "A09/A10",
+    "precondition": "同上",
+    "steps": [
+      "普通用户、游客提交封禁/解封"
+    ],
+    "expected": "普通用户 403，游客跳登录；用户状态与记录不变",
+    "source": "NF4"
+  },
+  {
+    "id": "T-F16-15",
+    "feature": "F16 封禁用户",
+    "title": "从用户列表进入用户详情完成封禁",
+    "type": "正常",
+    "route": "A07；A08；A09",
+    "precondition": "同上",
+    "steps": [
+      "列表中 lisi 行点详情",
+      "详情页提交封禁“列表封禁测试”",
+      "收尾解封并重新登录"
+    ],
+    "expected": "列表行有 /admin/users/3 入口；lisi 详情有封禁表单无解封，zhaoliu 详情有解封无封禁；封禁后跳回详情，status 0、记录 +1、列表显示已封禁；收尾后正常",
+    "source": "需求 F16“在用户列表或用户详情里”"
+  },
+  {
+    "id": "T-NF2-01",
+    "feature": "NF2 参数化 SQL",
+    "title": "含单引号的正常文本原样保存并能被搜索到",
+    "type": "正常",
+    "route": "R09 POST /items；R01 GET /?q=",
+    "precondition": "seed 数据；A 已登录",
+    "steps": [
+      "A 发布标题为 Tom's 吉他 的商品",
+      "游客搜索 Tom's",
+      "游客搜索 鼠标"
+    ],
+    "expected": "发布 302 /items/my；items 表原样保存标题、状态 1、user_id 2；搜索结果 1 张卡片，标题转义为 Tom&#39;s；搜索鼠标能找到罗技鼠标",
+    "source": "需求 NF2"
+  },
+  {
+    "id": "T-NF2-02",
+    "feature": "NF2 参数化 SQL",
+    "title": "首页搜索框和分类参数提交 SQL 注入载荷",
+    "type": "异常",
+    "route": "R01 GET /?q= &category=",
+    "precondition": "seed 数据",
+    "steps": [
+      "依次搜索 ' OR 1=1 -- 、1; DROP TABLE users;、\\、' UNION SELECT 1,2,3 -- 、\" OR \"\"=\"",
+      "访问 /?category=1 OR 1=1"
+    ],
+    "expected": "每次 200、0 张卡片、显示“没有找到相关闲置”；非法分类按全部处理，卡片数与首页相同；users 表仍 5 条",
+    "source": "需求 NF2"
+  },
+  {
+    "id": "T-NF2-03",
+    "feature": "NF2 参数化 SQL",
+    "title": "登录框提交 SQL 注入载荷",
+    "type": "异常",
+    "route": "R05 POST /login",
+    "precondition": "seed 数据",
+    "steps": [
+      "分别用 ' OR 1=1 -- 、admin' -- 、zhangsan' #、admin / ' OR '1'='1 登录",
+      "登录后访问 /items/my"
+    ],
+    "expected": "每次 200 并提示“用户名或密码错误”；之后访问 /items/my 仍 302 /login?next=%2Fitems%2Fmy；users 表存在",
+    "source": "需求 NF2、F4"
+  },
+  {
+    "id": "T-NF2-04",
+    "feature": "NF2 参数化 SQL",
+    "title": "后台用户搜索、分类名提交 SQL 注入载荷",
+    "type": "异常",
+    "route": "A07 GET /admin/users?q=；A03 POST /admin/categories",
+    "precondition": "管理员已登录",
+    "steps": [
+      "后台按 ' OR '1'='1、1; DROP TABLE users;、\\、% 搜索用户",
+      "新增名为 ' OR 1=1-- 排序 99 的分类"
+    ],
+    "expected": "搜索均 200 且显示“没有找到相关用户”；新增分类 302 /admin/categories，名称原样保存，categories 共 9 条",
+    "source": "需求 NF2、F13、F14"
+  },
+  {
+    "id": "T-NF2-05",
+    "feature": "NF2 参数化 SQL",
+    "title": "注册表单提交 SQL 注入载荷",
+    "type": "异常",
+    "route": "R04 POST /register",
+    "precondition": "学号 2023001005 孙七 未注册",
+    "steps": [
+      "学号填 1' OR '1'='1 其余合法提交",
+      "用户名填 a' OR '1'='1 提交",
+      "昵称填 ' OR 1=1 -- 其余合法提交"
+    ],
+    "expected": "前两次停留注册页（200），分别提示“学号与姓名不匹配”“用户名需要 4–20 位”，未新增用户；第三次 302 /login，昵称原样保存、role 0、status 1，users 共 6 条",
+    "source": "需求 NF2、F3"
+  },
+  {
+    "id": "T-NF2-06",
+    "feature": "NF2 参数化 SQL",
+    "title": "发布表单提交注入载荷与反斜杠",
+    "type": "异常",
+    "route": "R09 POST /items；R01 GET /?q=",
+    "precondition": "B 已登录",
+    "steps": [
+      "B 发布标题 1; DROP TABLE users; 描述含 ' OR 1=1 -- 与反斜杠",
+      "游客搜索 \\"
+    ],
+    "expected": "302 /items/my；标题、描述原样保存，状态 1，卖家 3；users 表仍 6 条；搜索反斜杠只找到这一件",
+    "source": "需求 NF2、F5"
+  },
+  {
+    "id": "T-NF2-07",
+    "feature": "NF2 参数化 SQL",
+    "title": "留言、私信提交注入载荷",
+    "type": "异常",
+    "route": "R14 POST /items/:id/messages；R21 POST /chats/:id/messages",
+    "precondition": "W、B 已登录；对话 1 存在",
+    "steps": [
+      "W 在商品 1 留言 '); DELETE FROM messages; --",
+      "游客查看商品 1",
+      "B 在对话 1 发送 \\'; UPDATE users SET role = 1; --"
+    ],
+    "expected": "留言 302 /items/1#messages，原样保存，messages 共 6 条，详情页转义显示；私信 302 /chats/1，原样保存；管理员仍 1 个，lisi role 仍 0",
+    "source": "需求 NF2、F9、F10"
+  },
+  {
+    "id": "T-NF2-08",
+    "feature": "NF2 参数化 SQL",
+    "title": "路径参数中的注入载荷",
+    "type": "异常",
+    "route": "R07 GET /items/:id；R08 GET /users/:id；A09 POST /admin/users/:id/ban",
+    "precondition": "管理员已登录",
+    "steps": [
+      "访问 /items/1 OR 1=1、/items/1;DROP TABLE items、/users/2'",
+      "管理员 POST /admin/users/3 OR 1=1/ban"
+    ],
+    "expected": "均返回 404；只有 zhaoliu（5）是封禁状态；数据库 9 张表都在",
+    "source": "需求 NF2、NF7"
+  },
+  {
+    "id": "T-NF3-01",
+    "feature": "NF3 归属校验",
+    "title": "本人操作自己的数据",
+    "type": "正常",
+    "route": "R11 POST /items/:id/status；R13 POST /items/:id/edit；R15 POST /messages/:id/delete；R20 GET /chats/:id",
+    "precondition": "A、B 已登录",
+    "steps": [
+      "A 下架再上架商品 7",
+      "A 编辑商品 1 标题",
+      "A 删除自己在商品 1 的留言",
+      "B 查看对话 1"
+    ],
+    "expected": "商品 7 状态 3→1；商品 1 标题更新并 302 /items/1；留言从 messages 表删除；对话页 200 且显示历史消息",
+    "source": "需求 NF3、F7、F11、F9、F10"
+  },
+  {
+    "id": "T-NF3-02",
+    "feature": "NF3 归属校验",
+    "title": "B 修改 A 商品的状态",
+    "type": "异常",
+    "route": "R11 POST /items/1/status",
+    "precondition": "商品 1 属于 A 在售",
+    "steps": [
+      "B 依次提交 action=sold/off/on"
+    ],
+    "expected": "均 403，提示“只能修改自己发布的商品”；商品 1 状态仍为 1",
+    "source": "需求 NF3、流程图 状态修改非本人分支"
+  },
+  {
+    "id": "T-NF3-03",
+    "feature": "NF3 归属校验",
+    "title": "B 编辑 A 的商品",
+    "type": "异常",
+    "route": "R12 GET /items/1/edit；R13 POST /items/1/edit",
+    "precondition": "商品 1 属于 A",
+    "steps": [
+      "B 打开编辑页",
+      "B 提交编辑"
+    ],
+    "expected": "均 403，提示“只能编辑自己发布的商品”；标题不变",
+    "source": "需求 NF3、F11"
+  },
+  {
+    "id": "T-NF3-04",
+    "feature": "NF3 归属校验",
+    "title": "W 删除 B 的留言",
+    "type": "异常",
+    "route": "R15 POST /messages/:id/delete",
+    "precondition": "B 在商品 1 下有留言",
+    "steps": [
+      "W 删除这条留言"
+    ],
+    "expected": "403，提示“只能删除自己的留言”；留言仍在",
+    "source": "需求 NF3、F9"
+  },
+  {
+    "id": "T-NF3-05",
+    "feature": "NF3 归属校验",
+    "title": "W 查看、发送 A 与 B 的对话",
+    "type": "异常",
+    "route": "R20 GET /chats/1；R21 POST /chats/1/messages",
+    "precondition": "对话 1 买家 B 卖家 A",
+    "steps": [
+      "W 打开 /chats/1",
+      "W 往对话 1 发消息"
+    ],
+    "expected": "均 403，提示“只能查看自己的私信”，页面不含对话内容；消息数和未读数不变",
+    "source": "需求 NF3、F10"
+  },
+  {
+    "id": "T-NF3-06",
+    "feature": "NF3 归属校验",
+    "title": "操作不存在的资源",
+    "type": "异常",
+    "route": "R11/R12/R15/R20/R21",
+    "precondition": "A 已登录",
+    "steps": [
+      "对 id 9999 的商品状态、编辑、留言删除、对话查看与发送"
+    ],
+    "expected": "全部 404",
+    "source": "需求 NF3、NF7"
+  },
+  {
+    "id": "T-NF3-07",
+    "feature": "NF3 归属校验",
+    "title": "本人操作但状态不允许或操作不合法",
+    "type": "异常",
+    "route": "R11 POST /items/:id/status",
+    "precondition": "商品 10 为 A 已售出",
+    "steps": [
+      "A 下架商品 10",
+      "A 对商品 1 提交 action=delete"
+    ],
+    "expected": "均 302 /items/my，分别提示“‘已售出’的商品不能执行这个操作”“不支持的操作”；商品状态不变",
+    "source": "需求 F7 状态流转规则"
+  },
+  {
+    "id": "T-NF4-01",
+    "feature": "NF4 登录守卫",
+    "title": "普通用户访问会员路由、管理员访问后台路由",
+    "type": "正常",
+    "route": "会员 GET 路由；A01 A02 A07 A08 A11",
+    "precondition": "A、admin 已登录",
+    "steps": [
+      "A 访问各会员页面",
+      "管理员访问后台各页面"
+    ],
+    "expected": "会员页面均 200；/admin 302 /admin/categories，其他后台页 200",
+    "source": "需求 NF4"
+  },
+  {
+    "id": "T-NF4-02",
+    "feature": "NF4 登录守卫",
+    "title": "游客访问需要登录的页面",
+    "type": "异常",
+    "route": "会员 GET 路由；R05 GET /login",
+    "precondition": "未登录",
+    "steps": [
+      "游客 GET 每个会员页面",
+      "打开 /login?next=/items/publish"
+    ],
+    "expected": "均 302 /login?next=原路径；登录页带 next 隐藏字段",
+    "source": "需求 NF4"
+  },
+  {
+    "id": "T-NF4-03",
+    "feature": "NF4 登录守卫",
+    "title": "游客提交需要登录的 POST 操作",
+    "type": "异常",
+    "route": "会员 POST 路由（R09–R21）",
+    "precondition": "未登录",
+    "steps": [
+      "游客对每个会员 POST 路由提交"
+    ],
+    "expected": "均 302 /login?next=%2F；数据库快照不变",
+    "source": "需求 NF4"
+  },
+  {
+    "id": "T-NF4-04",
+    "feature": "NF4 登录守卫",
+    "title": "游客访问管理后台",
+    "type": "异常",
+    "route": "A01–A13",
+    "precondition": "未登录",
+    "steps": [
+      "游客 GET 后台页面",
+      "游客 POST 后台操作"
+    ],
+    "expected": "GET 302 /login?next=原路径，POST 302 /login?next=%2F；数据不变",
+    "source": "需求 NF4"
+  },
+  {
+    "id": "T-NF4-05",
+    "feature": "NF4 登录守卫",
+    "title": "普通用户访问管理后台",
+    "type": "异常",
+    "route": "A01–A13",
+    "precondition": "A 已登录",
+    "steps": [
+      "A GET 后台页面",
+      "A POST 后台操作"
+    ],
+    "expected": "均 403，提示“只有管理员可以访问管理后台”；分类、用户、商品、操作记录不变",
+    "source": "需求 NF4"
+  },
+  {
+    "id": "T-NF4-06",
+    "feature": "NF4 登录守卫",
+    "title": "管理员使用前台会员功能",
+    "type": "异常",
+    "route": "会员 GET/POST 路由",
+    "precondition": "admin 已登录",
+    "steps": [
+      "管理员 GET 会员页面",
+      "管理员 POST 会员操作"
+    ],
+    "expected": "均 403，提示“管理员账号只用于管理后台”；数据不变",
+    "source": "需求 NF4、M1 默认规则"
+  },
+  {
+    "id": "T-NF4-07",
+    "feature": "NF4 登录守卫",
+    "title": "游客被拦下后登录回到原页面",
+    "type": "正常",
+    "route": "R19 GET /chats；R05 POST /login",
+    "precondition": "未登录",
+    "steps": [
+      "游客访问 /chats",
+      "带 next=/chats 用 lisi 登录",
+      "访问 /chats"
+    ],
+    "expected": "302 /login?next=%2Fchats；登录后 302 /chats；页面 200 显示“我的私信”",
+    "source": "需求 NF4、F4"
+  },
+  {
+    "id": "T-NF4-08",
+    "feature": "NF4 登录守卫（F4 会话保持）",
+    "title": "真实浏览器关闭重开后访问需登录页面被带到登录页",
+    "type": "正常",
+    "route": "R05 POST /login；R10 GET /items/my",
+    "precondition": "本机有 Chrome 或 Edge",
+    "steps": [
+      "HTTP 登录检查 Set-Cookie",
+      "无界面浏览器登录 zhangsan 并访问我的发布",
+      "关闭浏览器，用同一资料目录重新打开",
+      "访问 /items/my 与首页"
+    ],
+    "expected": "connect.sid 不带 Expires/Max-Age，浏览器视为会话 cookie 且 HttpOnly；重开后无 connect.sid，访问我的发布到 /login?next=%2Fitems%2Fmy，导航显示“登录”",
+    "source": "需求 F4、NF4"
+  },
+  {
+    "id": "T-NF6-01",
+    "feature": "NF6 中文提示与回显",
+    "title": "操作成功后显示中文提示",
+    "type": "正常",
+    "route": "R04 POST /register；R09 POST /items",
+    "precondition": "2023001006 周八 未注册；W 已登录",
+    "steps": [
+      "注册周八",
+      "打开登录页",
+      "W 发布商品",
+      "打开我的发布"
+    ],
+    "expected": "注册 302 /login 并显示“注册成功，请登录”；发布 302 /items/my 并显示“发布成功”",
+    "source": "需求 NF6"
+  },
+  {
+    "id": "T-NF6-02",
+    "feature": "NF6 中文提示与回显",
+    "title": "注册失败中文提示，保留除密码外的内容",
+    "type": "异常",
+    "route": "R04 POST /register",
+    "precondition": "2023001008 郑十 未注册",
+    "steps": [
+      "用户名 ab 提交",
+      "两次密码不一致提交",
+      "姓名填错提交"
+    ],
+    "expected": "分别提示用户名格式、“两次输入的密码不一致”、“学号与姓名不匹配，只有本校在校学生可以注册”；保留学号、姓名、用户名、昵称，不回显密码；users 不新增",
+    "source": "需求 NF6、F3 失败处理"
+  },
+  {
+    "id": "T-NF6-03",
+    "feature": "NF6 中文提示与回显",
+    "title": "发布失败逐项中文提示并保留已填内容",
+    "type": "异常",
+    "route": "R09 POST /items",
+    "precondition": "A 已登录",
+    "steps": [
+      "提交全部字段不合法的发布表单"
+    ],
+    "expected": "200，逐项显示标题、分类、价格、成色、图片链接、描述的中文提示；保留标题、价格、图片链接、描述；items 不新增",
+    "source": "需求 NF6、F5"
+  },
+  {
+    "id": "T-NF6-04",
+    "feature": "NF6 中文提示与回显",
+    "title": "登录失败中文提示，保留用户名不保留密码",
+    "type": "异常",
+    "route": "R05 POST /login",
+    "precondition": "seed 数据",
+    "steps": [
+      "zhangsan 用错误密码登录",
+      "空表单登录"
+    ],
+    "expected": "提示“用户名或密码错误”，保留用户名，不回显密码；空表单提示“请输入用户名和密码”",
+    "source": "需求 NF6、F4"
+  },
+  {
+    "id": "T-NF6-05",
+    "feature": "NF6 中文提示与回显",
+    "title": "留言、私信、后台分类表单的中文提示与回显",
+    "type": "异常",
+    "route": "R14、R21、A03",
+    "precondition": "W、B、admin 已登录",
+    "steps": [
+      "W 提交空白留言",
+      "B 发送 501 字私信",
+      "管理员新增排序号为 abc 的分类"
+    ],
+    "expected": "留言提示“留言需要 1–200 个字”；私信 200 提示“消息需要 1–500 个字”并保留内容；分类提示“排序号需要是 0–999 的整数”并保留名称，无英文程序错误",
+    "source": "需求 NF6、F9、F10、F13"
+  },
+  {
+    "id": "T-NF7-01",
+    "feature": "NF7 404 与错误页",
+    "title": "存在的地址正常显示",
+    "type": "正常",
+    "route": "R01 R07 R08 R03 R05 静态文件",
+    "precondition": "seed 数据",
+    "steps": [
+      "访问 /、/items/1、/users/2、/login、/register、/css/style.css"
+    ],
+    "expected": "均 200",
+    "source": "需求 NF7"
+  },
+  {
+    "id": "T-NF7-02",
+    "feature": "NF7 404 与错误页",
+    "title": "随机路径显示 404 页",
+    "type": "异常",
+    "route": "ALL 其他路径",
+    "precondition": "无",
+    "steps": [
+      "访问随机路径、/items/、/admin-panel、/.env、/app.js、/css/not-exist.css"
+    ],
+    "expected": "均 404，显示“页面不存在”和“回到首页”链接，不含程序错误信息",
+    "source": "需求 NF7、M2 路由表 ALL"
+  },
+  {
+    "id": "T-NF7-03",
+    "feature": "NF7 404 与错误页",
+    "title": "非数字或不存在的 id",
+    "type": "异常",
+    "route": "R07 R08 R20 R12 A08",
+    "precondition": "A、admin 已登录",
+    "steps": [
+      "访问 /items/abc、0、-1、1.5、01、超大值、9999，/users/abc、1、9999",
+      "访问 /chats/abc、/items/abc/edit、/admin/users/abc、/admin/users/1"
+    ],
+    "expected": "均 404 并显示“页面不存在”",
+    "source": "需求 NF7"
+  },
+  {
+    "id": "T-NF7-04",
+    "feature": "NF7 404 与错误页",
+    "title": "POST 到不存在的路径",
+    "type": "异常",
+    "route": "ALL 其他路径；R11 R15 A05",
+    "precondition": "A、admin 已登录",
+    "steps": [
+      "游客 POST 随机路径",
+      "A POST /items/abc/status、/items/1/delete、/messages/abc/delete",
+      "管理员 POST /admin/nope、/admin/categories/abc/toggle、/admin/categories/9999/toggle"
+    ],
+    "expected": "均 404；商品 1 状态不变",
+    "source": "需求 NF7"
+  },
+  {
+    "id": "T-NF7-05",
+    "feature": "NF7 404 与错误页",
+    "title": "畸形请求只显示错误页，不暴露程序错误信息",
+    "type": "异常",
+    "route": "R07 GET /items/%E0%A4%A；R05 POST /login（超 20kb）",
+    "precondition": "无",
+    "steps": [
+      "GET /items/%E0%A4%A",
+      "GET /%E0%A4%A",
+      "POST /login，username 为 30000 个 a"
+    ],
+    "expected": "编码错误的 id 返回 404（或 400），不含程序信息；编码错误路径 404；超长表单返回 413/500 的中文错误页，不含堆栈、文件路径等程序信息",
+    "source": "需求 NF7、M2 第 4 节错误分支"
+  },
+  {
+    "id": "T-NF8-01",
+    "feature": "NF8 手机适配",
+    "title": "前台页面都带 viewport 与样式表",
+    "type": "正常",
+    "route": "R01 R05 R03 R07 R08 R09 R10 R19 R20",
+    "precondition": "A 已登录",
+    "steps": [
+      "依次打开各前台页面"
+    ],
+    "expected": "都含 viewport meta 与 style.css；首页使用 grid 容器，导航有“菜单”按钮",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-02",
+    "feature": "NF8 手机适配",
+    "title": "样式表有 768px 断点与两列/四列网格",
+    "type": "正常",
+    "route": "GET /css/style.css",
+    "precondition": "无",
+    "steps": [
+      "读取 style.css"
+    ],
+    "expected": "text/css；默认 .grid 两列，≥768px 四列；手机导航默认收起，勾选后展开；电脑隐藏菜单按钮",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-03",
+    "feature": "NF8 手机适配",
+    "title": "404、403、错误页、已下架页同样适配",
+    "type": "异常",
+    "route": "404/403/错误页/R07 /items/6",
+    "precondition": "A 已登录",
+    "steps": [
+      "打开 /no-such-page、A 打开 /admin、游客打开 /items/6、/items/%E0%A4%A"
+    ],
+    "expected": "状态分别 404、403、200；都含 viewport；已下架商品显示“宝贝已下架”",
+    "source": "需求 NF8、F7"
+  },
+  {
+    "id": "T-NF8-04",
+    "feature": "NF8 手机适配",
+    "title": "Chrome 手机 375 宽打开首页、详情、个人主页",
+    "type": "正常",
+    "route": "R01 R07 R08",
+    "precondition": "本机有 Chrome",
+    "steps": [
+      "无界面 Chrome 设为 375×812 移动设备",
+      "打开 /、/items/1、/users/2"
+    ],
+    "expected": "页面宽 375，无横向滚动；卡片一行两个；导航收起，显示“菜单”按钮",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-05",
+    "feature": "NF8 手机适配",
+    "title": "手机上点“菜单”展开导航并跳转",
+    "type": "正常",
+    "route": "R01 R10",
+    "precondition": "Chrome 中 A 已登录",
+    "steps": [
+      "打开首页",
+      "点“菜单”",
+      "点“我的发布”"
+    ],
+    "expected": "导航默认收起，点后展开显示首页、发布闲置、我的发布、私信、昵称，无横向滚动；进入 /items/my 后导航重新收起",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-06",
+    "feature": "NF8 手机适配",
+    "title": "手机上表单输入框和按钮占满宽度",
+    "type": "正常",
+    "route": "R05 R03 R09 R20",
+    "precondition": "Chrome 375 宽",
+    "steps": [
+      "打开 /login、/register、/items/publish、/chats/1"
+    ],
+    "expected": "停留本页；输入框、按钮与表单同宽，不超出 375，无横向滚动",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-07",
+    "feature": "NF8 手机适配",
+    "title": "电脑 1280 宽布局",
+    "type": "正常",
+    "route": "R01 R08",
+    "precondition": "Chrome 中 A 已登录",
+    "steps": [
+      "设为 1280×800",
+      "打开 / 与 /users/2"
+    ],
+    "expected": "卡片一行四个，导航横向显示、菜单按钮隐藏，无横向滚动",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-08",
+    "feature": "NF8 手机适配",
+    "title": "在 Edge 上重复手机、电脑关键检查",
+    "type": "正常",
+    "route": "R01 R05",
+    "precondition": "本机有 Edge",
+    "steps": [
+      "Edge 375 宽打开首页并点菜单",
+      "打开 /login",
+      "切到 1280 宽打开首页"
+    ],
+    "expected": "UA 含 Edg/；手机宽 375、无横向滚动、两列、导航收起，点菜单显示登录、注册，表单占满宽度；电脑四列、导航横向且无菜单按钮（Safari 手工记录）",
+    "source": "需求 NF8 浏览器兼容"
+  },
+  {
+    "id": "T-NF8-09",
+    "feature": "NF8 手机适配",
+    "title": "超长无空格内容在手机上不撑出横向滚动",
+    "type": "异常",
+    "route": "R09 R14 R18 R21；R07 R19 R20 R01 R08 R10",
+    "precondition": "A、B 已登录",
+    "steps": [
+      "A 发布 30 个 W 标题、500 个 x 描述的商品",
+      "B 留言 200 个 m、私信卖家 500 个 y",
+      "Chrome 375 宽打开详情、对话、私信列表、首页、个人主页、我的发布"
+    ],
+    "expected": "各页面显示超长内容且无横向滚动",
+    "source": "需求 NF8 边界"
+  },
+  {
+    "id": "T-NF8-10",
+    "feature": "NF8 手机适配",
+    "title": "注册页在手机上为单列窄表单、控件占满宽度",
+    "type": "正常",
+    "route": "R01 GET /register；/css/style.css",
+    "precondition": "游客",
+    "steps": [
+      "GET /register",
+      "GET /css/style.css",
+      "手工：375px 设备模式查看"
+    ],
+    "expected": "含 viewport meta；form-page narrow 容器；.form；6 个 text/password 输入框；注册按钮 btn-block；CSS 有 width:100%、flex column、max-width:420px、border-box 规则",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-11",
+    "feature": "NF8 手机适配",
+    "title": "登录页在手机上控件占满宽度",
+    "type": "正常",
+    "route": "R03 GET /login",
+    "precondition": "游客",
+    "steps": [
+      "GET /login",
+      "检查样式"
+    ],
+    "expected": "含 viewport meta、窄版容器、.form、用户名/密码输入框、btn-block 按钮；.btn-block width:100%",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-12",
+    "feature": "NF8 手机适配",
+    "title": "注册失败时错误提示位于对应输入框下方",
+    "type": "异常",
+    "route": "R02 POST /register",
+    "precondition": "游客",
+    "steps": [
+      "空表单提交 /register"
+    ],
+    "expected": "200 含 viewport；学号、密码的 field-error 位于对应输入框所在 label 内；按钮仍 btn-block；CSS label 纵向排列，.field-error 有颜色规则",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-13",
+    "feature": "NF8 手机适配",
+    "title": "登录失败、封禁提示在手机上完整显示",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "zhaoliu 登录",
+      "lisi 错误密码登录"
+    ],
+    "expected": "含 viewport；封禁原因、用户名或密码错误显示在 form-page narrow 内的 flash-error 中；.flash 样式存在",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-14",
+    "feature": "NF8 手机适配",
+    "title": "游客在登录、注册页导航折叠成“菜单”",
+    "type": "正常",
+    "route": "R01/R03",
+    "precondition": "游客",
+    "steps": [
+      "打开 /login、/register",
+      "检查样式"
+    ],
+    "expected": "有 nav-toggle 复选框和“菜单”按钮；.nav 中含“登录”“注册”；CSS 手机上 .nav 默认隐藏，勾选后 display:flex",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF8-15",
+    "feature": "NF8 手机适配",
+    "title": "登录后昵称和退出按钮在折叠菜单中且可用",
+    "type": "正常",
+    "route": "R05 POST /logout",
+    "precondition": "wangwu 登录",
+    "steps": [
+      "打开首页",
+      "POST /logout",
+      "再打开首页"
+    ],
+    "expected": "含 viewport；nav 内有 五五开 和退出按钮；退出按钮样式与链接同样 padding；退出 302 /，之后为游客",
+    "source": "需求 NF8"
+  },
+  {
+    "id": "T-NF9-01",
+    "feature": "NF9 配置",
+    "title": "数据库账号写在配置文件，不写进代码",
+    "type": "正常",
+    "route": "无（检查文件）",
+    "precondition": "项目源码",
+    "steps": [
+      "检查 .env.example、.gitignore、config/db.js、源码与 README"
+    ],
+    "expected": ".env.example 含 PORT、DB_*、SESSION_SECRET；.gitignore 忽略 .env；db.js 用 process.env.DB_PASSWORD；源码无写死密码和密钥；README 写明三步",
+    "source": "需求 NF9"
+  },
+  {
+    "id": "T-NF9-02",
+    "feature": "NF9 配置",
+    "title": "数据库密码错误时只显示错误页",
+    "type": "异常",
+    "route": "R01 GET /（端口 3992 实例）",
+    "precondition": "另启实例 DB_PASSWORD 错误",
+    "steps": [
+      "启动实例",
+      "访问首页"
+    ],
+    "expected": "能启动；首页 500 显示“服务器出错了”，不含数据库错误或密码",
+    "source": "需求 NF9、NF7"
+  },
+  {
+    "id": "T-NF9-03",
+    "feature": "NF9 配置",
+    "title": "README 三步在本机走一遍",
+    "type": "正常",
+    "route": "R01 R05（端口 3995 实例）",
+    "precondition": "依赖已安装",
+    "steps": [
+      "npm ls 检查依赖",
+      "npm run initdb",
+      "node app.js 启动新实例",
+      "访问首页并用 zhangsan 登录"
+    ],
+    "expected": "依赖齐全；initdb 退出码 0 输出初始化完成；用户 5、商品 16、分类 8、学生 12；首页 11 件商品；登录 302 /",
+    "source": "需求 NF9"
+  },
+  {
+    "id": "T-NF9-04",
+    "feature": "NF9 交付文档",
+    "title": "按 README 的演示账号能登录，未注册学号名单与数据库一致",
+    "type": "正常",
+    "route": "README.md；R04 POST /login",
+    "precondition": "数据库刚重置为 seed",
+    "steps": [
+      "读取 README.md，检查密码 123456、5 个演示账号、2023001005 孙七 到 2023001012 何小美 未注册的说明",
+      "分别用 admin/zhangsan/lisi/wangwu + 123456 登录并打开首页",
+      "用 zhaoliu 登录",
+      "查询 students、users 表中 2023001005–2023001012"
+    ],
+    "expected": "README 内容齐全；4 个账号登录 302 / 且导航显示 README 所写昵称；zhaoliu 停在登录页显示封禁原因；名单中 8 名学生，users 中 0 个对应账号",
+    "source": "需求 NF9"
+  },
+  {
+    "id": "T-NF10-01",
+    "feature": "NF10 操作记录",
+    "title": "下架、恢复、封禁、解封各写一条完整记录",
+    "type": "正常",
+    "route": "A09/A10/A12/A13",
+    "precondition": "同上",
+    "steps": [
+      "对商品 12 下架、恢复",
+      "对 wangwu 封禁、解封"
+    ],
+    "expected": "新增 4 条记录依次 takedown/restore/ban/unban，含操作人、对象、原因、时间",
+    "source": "NF10"
+  },
+  {
+    "id": "T-NF10-02",
+    "feature": "NF10 操作记录",
+    "title": "校验失败、状态不允许、越权操作都不写记录",
+    "type": "异常",
+    "route": "A09/A10/A12/A13",
+    "precondition": "同上",
+    "steps": [
+      "执行 9 次失败或越权操作"
+    ],
+    "expected": "admin_logs 行数不变，相关状态不变",
+    "source": "NF10"
+  },
+  {
+    "id": "T-NF11-01",
+    "feature": "F16 封禁用户",
+    "title": "在线被封禁用户下一次请求被踢下线并看到原因",
+    "type": "异常",
+    "route": "R10；R04",
+    "precondition": "wangwu 已登录并被封禁",
+    "steps": [
+      "wangwu 访问我的发布",
+      "查看登录页"
+    ],
+    "expected": "跳登录页，显示“账号已被封禁，原因：…”；登录状态清除",
+    "source": "NF11"
+  },
+  {
+    "id": "T-NF11-02",
+    "feature": "F16 封禁用户",
+    "title": "被封禁用户其他会话提交留言、想要、发布、私信都被拦下",
+    "type": "异常",
+    "route": "R15/R17/R09/R21",
+    "precondition": "wangwu 另一会话",
+    "steps": [
+      "提交留言、想要、发布、私信"
+    ],
+    "expected": "均跳登录；相关表记录数不变",
+    "source": "NF11"
+  },
+  {
+    "id": "T-R01-01",
+    "feature": "审查 R-01 登录计时",
+    "title": "修复后正确密码仍能登录",
+    "type": "正常",
+    "route": "R05 POST /login",
+    "precondition": "seed 数据",
+    "steps": [
+      "wangwu / 123456 登录",
+      "访问首页"
+    ],
+    "expected": "302 /；导航显示“五五开”",
+    "source": "审查 R-01"
+  },
+  {
+    "id": "T-R01-02",
+    "feature": "审查 R-01 登录计时",
+    "title": "用户名存在与不存在时登录耗时相近",
+    "type": "异常",
+    "route": "R05 POST /login",
+    "precondition": "seed 数据",
+    "steps": [
+      "预热后各 5 次：存在用户名错密码、不存在用户名"
+    ],
+    "expected": "平均耗时较慢者/较快者 < 2.5",
+    "source": "审查 R-01"
+  },
+  {
+    "id": "T-R01-03",
+    "feature": "审查 R-01 登录计时",
+    "title": "用户名存在与不存在时提示完全相同",
+    "type": "异常",
+    "route": "R05 POST /login",
+    "precondition": "seed 数据",
+    "steps": [
+      "lisi 错密码登录",
+      "lisi_not_exist 登录"
+    ],
+    "expected": "状态码都 200，提示都是“用户名或密码错误”，都不下发 session cookie",
+    "source": "审查 R-01"
+  },
+  {
+    "id": "T-R01-04",
+    "feature": "审查回归 R-01",
+    "title": "用户名不存在与密码错误提示相同、耗时无明显差别",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "预热一次",
+      "交替 4 次用 ghost_user 和 lisi 错误密码登录并计时"
+    ],
+    "expected": "两种页面主体（除回填用户名外）完全相同；用户名不存在的平均耗时不低于密码错误的一半",
+    "source": "审查 R-01"
+  },
+  {
+    "id": "T-R02-01",
+    "feature": "审查 R-02 SESSION_SECRET",
+    "title": "SESSION_SECRET 有值时正常启动",
+    "type": "正常",
+    "route": "R01（端口 3991 实例）",
+    "precondition": "无",
+    "steps": [
+      "带 SESSION_SECRET 启动新实例",
+      "访问首页"
+    ],
+    "expected": "输出“校园闲置集市已启动：http://localhost:3991”，首页 200",
+    "source": "审查 R-02"
+  },
+  {
+    "id": "T-R02-02",
+    "feature": "审查 R-02 SESSION_SECRET",
+    "title": "SESSION_SECRET 为空时拒绝启动",
+    "type": "异常",
+    "route": "无（启动 app.js）",
+    "precondition": "环境变量 SESSION_SECRET 为空串",
+    "steps": [
+      "在端口 3993 启动"
+    ],
+    "expected": "未启动，退出码 1，stderr 提示“缺少 SESSION_SECRET”，端口未监听",
+    "source": "审查 R-02"
+  },
+  {
+    "id": "T-R02-03",
+    "feature": "审查 R-02 SESSION_SECRET",
+    "title": "无 .env 且无 SESSION_SECRET 时拒绝启动",
+    "type": "异常",
+    "route": "无（启动 app.js）",
+    "precondition": "临时目录无 .env",
+    "steps": [
+      "在临时目录启动 app.js",
+      "检查 app.js 源码"
+    ],
+    "expected": "未启动，退出码 1，提示复制 .env.example；app.js 不含默认密钥 change-me",
+    "source": "审查 R-02"
+  },
+  {
+    "id": "T-R03-01",
+    "feature": "审查 R-03 X-Powered-By",
+    "title": "普通页面响应头不含 X-Powered-By",
+    "type": "正常",
+    "route": "R01 R10",
+    "precondition": "A 已登录",
+    "steps": [
+      "游客访问首页",
+      "A 访问我的发布"
+    ],
+    "expected": "Content-Type text/html; charset=utf-8；都没有 X-Powered-By",
+    "source": "审查 R-03"
+  },
+  {
+    "id": "T-R03-02",
+    "feature": "审查 R-03 X-Powered-By",
+    "title": "跳转、404、403、静态文件、POST、错误页都不含 X-Powered-By",
+    "type": "异常",
+    "route": "R10 404 A01 静态文件 R05 R07",
+    "precondition": "A 已登录",
+    "steps": [
+      "分别请求 302、404、403、style.css、登录失败 POST、编码错误 id"
+    ],
+    "expected": "都没有 X-Powered-By",
+    "source": "审查 R-03"
+  },
+  {
+    "id": "T-R04-01",
+    "feature": "F13 分类管理",
+    "title": "分类名含单引号时删除确认框不受影响",
+    "type": "异常",
+    "route": "A03/A02/A06",
+    "precondition": "admin 已登录",
+    "steps": [
+      "新增名称 a'b<i>",
+      "查看分类管理页",
+      "删除该分类"
+    ],
+    "expected": "新增成功；确认框为固定文字不含分类名；名称被转义，无未转义 <i>；可正常删除",
+    "source": "审查 R-04"
+  },
+  {
+    "id": "T-R10-01",
+    "feature": "NF10 操作记录",
+    "title": "状态修改与操作记录同时成功或同时失败",
+    "type": "异常",
+    "route": "A09/A12/A13",
+    "precondition": "同上；测试中临时重命名 admin_logs 表",
+    "steps": [
+      "成功下架/恢复商品 2",
+      "重命名 admin_logs 后下架商品 16、封禁 lisi",
+      "改回表名后再次下架"
+    ],
+    "expected": "成功时状态与记录同时变化；写记录失败时 500 错误页且商品 16、用户 3 回滚；恢复后可正常下架",
+    "source": "审查 R-10"
+  },
+  {
+    "id": "T-R11-01",
+    "feature": "审查 R-11 会话固定",
+    "title": "登录后 session cookie 换新，退出后失效",
+    "type": "正常",
+    "route": "R04 R05 R06 R10",
+    "precondition": "2023001007 吴九 未注册",
+    "steps": [
+      "注册拿到游客 session",
+      "登录",
+      "旧 cookie 访问我的发布",
+      "退出后用登录时 cookie 访问"
+    ],
+    "expected": "登录下发新 cookie 且值不同；新 cookie 200；旧 cookie 302 登录页；退出后原 cookie 302 登录页",
+    "source": "审查 R-11"
+  },
+  {
+    "id": "T-R11-02",
+    "feature": "审查 R-11 会话固定",
+    "title": "攻击者预设的 session id 在受害者登录后不能用",
+    "type": "异常",
+    "route": "R05 R10",
+    "precondition": "伪造 connect.sid",
+    "steps": [
+      "受害者带伪造 cookie 登录",
+      "攻击者用该 cookie 访问我的发布"
+    ],
+    "expected": "登录 302 /，下发不同 cookie；攻击者仍 302 登录页；受害者新 cookie 200",
+    "source": "审查 R-11"
+  },
+  {
+    "id": "T-R11-03",
+    "feature": "审查 R-11 登录后跳转",
+    "title": "登录后的 next 只能是站内地址",
+    "type": "异常",
+    "route": "R05 GET/POST /login",
+    "precondition": "seed 数据",
+    "steps": [
+      "分别以 //evil.example.com、https://evil.example.com/、/\\evil.example.com、javascript:alert(1)、evil.example.com 为 next 登录",
+      "打开 /login?next=//evil.example.com",
+      "next=/items/5 登录"
+    ],
+    "expected": "外站 next 都 302 /；登录页隐藏字段为 /；站内 next 302 /items/5",
+    "source": "审查 R-11"
+  },
+  {
+    "id": "T-R11-04",
+    "feature": "审查回归 R-11",
+    "title": "会话固定：登录成功后更换 session id，旧 id 失效",
+    "type": "异常",
+    "route": "R04 POST /login",
+    "precondition": "攻击者先获得一个游客会话 cookie",
+    "steps": [
+      "攻击者注册 2023001011 黄小刚 获得 cookie",
+      "受害者带该 cookie 用 zhangsan 登录",
+      "攻击者用旧 cookie 访问首页、/items/my",
+      "受害者访问 /items/my"
+    ],
+    "expected": "登录 302 / 且下发新的 connect.sid；攻击者仍是游客，导航栏无“小张学长”，/items/my 302；受害者 /items/my 200",
+    "source": "审查 R-11"
+  },
+  {
+    "id": "T-R11-05",
+    "feature": "审查回归 R-11",
+    "title": "next 只允许站内相对路径，外站地址跳首页",
+    "type": "异常",
+    "route": "R03 GET /login；R04 POST /login",
+    "precondition": "游客",
+    "steps": [
+      "分别以 //evil.com、https://evil.com、/\\evil.com、\\\\evil.com、evil.com、javascript:alert(1)、/<TAB>/evil.com 为 next 登录 lisi",
+      "GET /login?next=//evil.com 与 https://evil.com"
+    ],
+    "expected": "外站形式均 302 /；含制表符的 next 被编码为站内路径 /%09/evil.com（不跳外站）；GET 登录页隐藏字段 next 被改为 /",
+    "source": "审查 R-11"
+  }
+]

@@ -221,7 +221,9 @@ function edit(req, res, next) {
 // F7：UPDATE 条件同时带 user_id 和原状态；影响 0 行时再区分 404 / 403 / 状态不允许
 function changeStatus(req, res, next) {
   var id = validate.toId(req.params.id);
-  var transition = TRANSITIONS[validate.str(req.body.action)];
+  var action = validate.str(req.body.action);
+  // 只认表里自己的键，避免 constructor、__proto__ 等原型链上的名字被当成合法操作（M4 T-F7-12）
+  var transition = Object.prototype.hasOwnProperty.call(TRANSITIONS, action) ? TRANSITIONS[action] : null;
   if (!transition) {
     req.flash('error', '不支持的操作');
     return res.redirect('/items/my');

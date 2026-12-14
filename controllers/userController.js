@@ -188,7 +188,9 @@ function home(req, res, next) {
     if (banned && !auth.isAdmin(req.user)) {
       return res.render('user-home', { title: user.nickname, profile: user, banned: true, items: [], soldCount: 0 });
     }
-    itemModel.listPublicByUser(user.id, function (err, items) {
+    // 管理员查看被封禁用户时，仍显示其在售商品（M1 F10“除管理员外”；M4 T-F10-06）
+    var listItems = banned ? itemModel.listOnSaleByUser : itemModel.listPublicByUser;
+    listItems(user.id, function (err, items) {
       if (err) {
         return next(err);
       }

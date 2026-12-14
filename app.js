@@ -51,7 +51,20 @@ app.use(function (err, req, res, next) {
   if (res.headersSent) {
     return next(err);
   }
-  res.status(500).render('error');
+  // 请求体解析等发生在 loadUser 之前，补上导航需要的变量，避免渲染错误页时再次出错（M4 T-NF7-05）
+  res.locals.currentUser = res.locals.currentUser || null;
+  res.locals.unreadCount = res.locals.unreadCount || 0;
+  if (err instanceof URIError || err.status === 400 || err.status === 404) {
+    return res.status(404).render('404');
+  }
+  var status = err.status === 413 ? 413 : 500;
+  res.status(status).render('error', function (renderErr, html) {
+    if (renderErr) {
+      console.error(renderErr);
+      return res.type('text/plain; charset=utf-8').send('服务器出错了，请稍后再试');
+    }
+    res.send(html);
+  });
 });
 
 var port = Number(process.env.PORT || 3000);
