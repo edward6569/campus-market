@@ -26,3 +26,6 @@ Thumbs.db
 
 # 测试结果（retest-*.json 作为复测证据保留）
 tests/results/latest.json
+
+# 从教务系统导入的真实学生名单（含姓名学号，不提交）
+data/

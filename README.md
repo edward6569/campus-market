@@ -50,6 +50,18 @@ npm start
 
 现场演示注册：在校学生名单里 `2023001005 孙七` 到 `2023001012 何小美` 还没有注册，可以用来演示学生认证注册（完整名单见 [sql/seed.sql](sql/seed.sql)）。
 
+## 导入真实学生名单
+
+把教务系统导出的班级名单加入学生认证（表格里要有“学号”“姓名”两列）：
+
+```
+npm run import-students -- "名单文件.xls"
+```
+
+- 支持 `.xls`、`.xlsx`（需要本机装有 Excel，自动转换）和 `.csv`（UTF-8 或 GBK）；标题行、备注行会自动跳过。
+- 学号已在名单里的只更新姓名，不影响已注册的账号；可以多次导入不同班级的名单。
+- 整理后的名单保存在 `data/students.local.csv`。它含有真实姓名和学号，已加入 `.gitignore`，**不会提交到仓库**；`npm run initdb` 重建数据库后会自动重新导入。
+
 ## 冒烟测试
 
 服务启动后，另开一个终端执行：
@@ -83,7 +95,8 @@ utils/            表单校验、常量、模板格式化函数、图片上传�
 views/            EJS 模板（admin/ 为管理后台）
 public/           响应式样式、默认商品图；uploads/ 存放上传的商品图片（不提交，initdb 时清空）
 sql/              schema.sql 建库、seed.sql 演示数据
-scripts/initdb.js npm run initdb
+scripts/initdb.js npm run initdb（重建后自动导入 data/students.local.csv）
+scripts/import-students.js npm run import-students，导入教务系统名单
 scripts/gen-m4-doc.js 由用例说明和执行结果生成 M4 用例表
 tests/smoke.js    冒烟测试
 tests/run-cases.js、lib.js  M4 用例执行器与公共函数

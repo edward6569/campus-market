@@ -1274,8 +1274,9 @@ module.exports = {
     ctx.check('T-NF9-03', '第 2 步 npm run initdb 退出码', initRun.status, 0);
     ctx.check('T-NF9-03', '输出“数据库初始化完成”', initRun.stdout || '', /已执行 schema\.sql[\s\S]*已执行 seed\.sql[\s\S]*数据库初始化完成/);
     await ctx.q('USE `' + String(process.env.DB_NAME || 'campus_market').replace(/`/g, '') + '`');
-    ctx.check('T-NF9-03', '数据库为演示数据：用户 5、商品 16、分类 8、学生名单 12',
-      await ctx.q('SELECT (SELECT COUNT(*) FROM users), (SELECT COUNT(*) FROM items), (SELECT COUNT(*) FROM categories), (SELECT COUNT(*) FROM students)'),
+    // 学生名单只核对 12 名演示学生：本机用 npm run import-students 导入的真实名单也会在 initdb 时导回
+    ctx.check('T-NF9-03', '数据库为演示数据：用户 5、商品 16、分类 8、演示学生 12 名都在',
+      await ctx.q("SELECT (SELECT COUNT(*) FROM users), (SELECT COUNT(*) FROM items), (SELECT COUNT(*) FROM categories), (SELECT COUNT(*) FROM students WHERE student_no LIKE '2023001%' AND CHAR_LENGTH(student_no) = 10)"),
       '5\t16\t8\t12');
     var startRun = await startApp({ PORT: '3995' });
     try {

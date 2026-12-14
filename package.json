@@ -8,7 +8,8 @@
     "start": "node app.js",
     "initdb": "node scripts/initdb.js",
     "test:smoke": "node tests/smoke.js",
-    "test:cases": "node tests/run-cases.js"
+    "test:cases": "node tests/run-cases.js",
+    "import-students": "node scripts/import-students.js"
   },
   "engines": {
     "node": ">=18"
