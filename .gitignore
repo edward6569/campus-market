@@ -1,0 +1,25 @@
+# 依赖与运行产物
+node_modules/
+npm-debug.log*
+logs/
+*.log
+
+# 配置（数据库账号密码写在 .env，不提交）
+.env
+.env.*
+!.env.example
+
+# 上传的图片
+public/uploads/*
+!public/uploads/.gitkeep
+
+# 课程课件（教师材料，不放进仓库）
+*.pptx
+*.ppt
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+~$*
