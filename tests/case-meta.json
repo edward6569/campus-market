@@ -3523,6 +3523,95 @@
     "source": "需求 F19 失败处理（V1.3）；NF4"
   },
   {
+    "id": "T-F20-01",
+    "feature": "F20 修改资料",
+    "title": "从自己的主页进入修改资料页，预先填好昵称",
+    "type": "正常",
+    "route": "R07 GET /users/:id、R23 GET /profile",
+    "precondition": "zhangsan 已登录",
+    "steps": [
+      "打开自己的主页",
+      "点“编辑资料”",
+      "打开别人的主页"
+    ],
+    "expected": "自己的主页有“编辑资料”按钮，别人的主页没有；修改页 200，表单为 multipart 提交到 /profile，昵称填好“小张学长”，没有头像时显示昵称第一个字“小”，头像只接受 JPG/PNG/GIF/WEBP；导航高亮自己的昵称",
+    "source": "需求 F20（V1.4）"
+  },
+  {
+    "id": "T-F20-02",
+    "feature": "F20 修改资料",
+    "title": "修改昵称并上传头像，主页、商品详情、首页和导航都更新",
+    "type": "正常",
+    "route": "R24 POST /profile",
+    "precondition": "zhangsan 已登录",
+    "steps": [
+      "昵称改为“张学长2号”，选择 png 头像，保存",
+      "查看主页、商品 1 详情、首页",
+      "直接访问头像地址"
+    ],
+    "expected": "302 /users/2，提示“资料已保存”；users.nickname 已改，avatar_url 为 /uploads/32 位随机名.png，文件已保存；主页显示头像图片和新昵称，导航显示新昵称；商品详情卖家旁显示小头像和新昵称，首页卡片的卖家昵称同步；头像地址返回 200、image/png",
+    "source": "需求 F20（V1.4）"
+  },
+  {
+    "id": "T-F20-03",
+    "feature": "F20 修改资料",
+    "title": "只改昵称保留头像；换头像删除旧文件；勾选删除后改回首字",
+    "type": "正常",
+    "route": "R24 POST /profile",
+    "precondition": "zhangsan 已有 png 头像",
+    "steps": [
+      "不选头像只改昵称",
+      "换成 jpg 头像",
+      "勾选“删除头像”保存"
+    ],
+    "expected": "只改昵称时 avatar_url 不变；换头像后地址变为新 jpg，旧文件被删除；修改页显示当前头像和“删除头像”选项；勾选删除后 avatar_url 为空、文件被删除、主页显示“小”；上传目录没有残留文件",
+    "source": "需求 F20（V1.4）"
+  },
+  {
+    "id": "T-F20-04",
+    "feature": "F20 修改资料",
+    "title": "昵称或头像不合法时提示，不改数据库，不留下文件",
+    "type": "异常",
+    "route": "R24 POST /profile",
+    "precondition": "zhangsan 已登录，无头像",
+    "steps": [
+      "昵称为空、只有空格、13 个字",
+      "文本文件、SVG 伪装成 PNG、超过 2MB 的文件作为头像",
+      "昵称为空同时选了合法头像"
+    ],
+    "expected": "均返回 400 并在对应位置提示（“昵称需要 1–12 个字”“只能上传 JPG、PNG、GIF、WEBP 格式的图片”“图片不能超过 2MB”“表单其他内容有误，请重新选择头像”）；数据库昵称和头像不变，上传目录不多文件；头像有误时保留填写的昵称",
+    "source": "需求 F20 失败处理（V1.4）"
+  },
+  {
+    "id": "T-F20-05",
+    "feature": "F20 修改资料",
+    "title": "昵称中的 HTML 原样显示不执行，前后空格去掉",
+    "type": "异常",
+    "route": "R24 POST /profile、R07、R11",
+    "precondition": "zhangsan 已登录",
+    "steps": [
+      "昵称填写含 <b>x</b>、双引号、单引号，前后带空格，并上传头像",
+      "游客查看主页和商品详情"
+    ],
+    "expected": "保存为去掉前后空格的原文；主页标题、头像说明文字、商品详情中都被转义显示，页面中没有 <b>x</b> 标签",
+    "source": "需求 F20；NF7；M3 R-08"
+  },
+  {
+    "id": "T-F20-06",
+    "feature": "F20 修改资料",
+    "title": "只有本人能修改自己的资料",
+    "type": "异常",
+    "route": "R23、R24",
+    "precondition": "游客、admin、lisi",
+    "steps": [
+      "游客打开和提交 /profile",
+      "admin 打开和提交 /profile",
+      "lisi 提交时附带 id=2、userId=2"
+    ],
+    "expected": "游客跳到登录页；管理员 403；lisi 只改了自己（跳到 /users/3），zhangsan 和管理员的昵称不变",
+    "source": "需求 F20；NF3、NF4"
+  },
+  {
     "id": "T-R17-01",
     "feature": "代码审查回归",
     "title": "声明超大表格范围的 xlsx 不会耗尽服务器内存（R-17）",

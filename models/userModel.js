@@ -1,4 +1,4 @@
-// 用户（F3、F4、F10、F14、F16）
+// 用户（F3、F4、F10、F14、F16、F20）
 var db = require('../config/db');
 var validate = require('../utils/validate');
 
@@ -32,6 +32,17 @@ function create(user, callback) {
         return callback(err);
       }
       callback(null, result.insertId);
+    }
+  );
+}
+
+// F20 修改资料：只改本人的昵称和头像
+function updateProfile(id, nickname, avatarUrl, callback) {
+  db.query(
+    'UPDATE users SET nickname = ?, avatar_url = ? WHERE id = ? AND role = 0',
+    [nickname, avatarUrl, id],
+    function (err, result) {
+      callback(err, result ? result.affectedRows : 0);
     }
   );
 }
@@ -87,6 +98,7 @@ function unban(conn, id, callback) {
 }
 
 module.exports = {
+  updateProfile: updateProfile,
   findById: findById,
   findByUsername: findByUsername,
   findByStudentNo: findByStudentNo,

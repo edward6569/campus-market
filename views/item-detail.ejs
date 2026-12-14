@@ -23,7 +23,7 @@
       <dt>分类</dt><dd><%= item.category_name %></dd>
       <dt>卖家</dt>
       <dd>
-        <a href="/users/<%= item.user_id %>"><%= item.nickname %></a>
+        <a href="/users/<%= item.user_id %>" class="seller-link"><%- include('partials/avatar', { nickname: item.nickname, url: item.seller_avatar, size: 'small' }) %><%= item.nickname %></a>
         <% if (item.seller_verified) { %><span class="verified">已认证</span><% } %>
       </dd>
       <dt>发布时间</dt><dd><%= timeText(item.created_at) %></dd>

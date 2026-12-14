@@ -30,7 +30,7 @@
         <a href="/items/my" class="<%= navOn('/items/my') %>">我的发布</a>
         <a href="/favorites" class="<%= navOn('/favorites') %>">我的想要</a>
         <a href="/chats" class="<%= navOn('/chats', true) %>">私信<% if (unreadCount > 0) { %><span class="badge"><%= unreadCount %></span><% } %></a>
-        <a href="/users/<%= currentUser.id %>" class="nav-user<%= navOn('/users/' + currentUser.id) %>"><%= currentUser.nickname %></a>
+        <a href="/users/<%= currentUser.id %>" class="nav-user<%= navOn('/users/' + currentUser.id) || navOn('/profile') %>"><%= currentUser.nickname %></a>
       <% } else { %>
         <a href="/login" class="<%= navOn('/login') %>">登录</a>
         <a href="/register" class="<%= navOn('/register') %>">注册</a>

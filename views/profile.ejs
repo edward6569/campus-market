@@ -1,0 +1,74 @@
+<%- include('partials/header') %>
+
+<div class="form-page">
+  <h1>修改资料</h1>
+  <form method="post" action="/profile" class="form" enctype="multipart/form-data" novalidate>
+    <label>昵称
+      <input type="text" name="nickname" value="<%= form.nickname || '' %>" maxlength="12" placeholder="1–12 个字">
+      <% if (errors.nickname) { %><span class="field-error"><%= errors.nickname %></span><% } %>
+    </label>
+
+    <%# 头像放在表单最后：文件过大时服务器停止读取，前面的昵称仍能保留 %>
+    <div class="image-field">
+      <span class="field-label">头像（选填）</span>
+      <div class="image-picker avatar-picker">
+        <%- include('partials/avatar', { nickname: currentUser.nickname, url: currentUser.avatar_url, size: 'large' }) %>
+        <img id="avatar-preview" class="avatar avatar-large" alt="新头像预览" hidden>
+        <div class="image-picker-body">
+          <label class="btn image-choose">选择头像
+            <input type="file" name="image" id="avatar-input" accept="image/jpeg,image/png,image/gif,image/webp">
+          </label>
+          <span class="hint" id="avatar-name"><%= currentUser.avatar_url ? '当前头像，不选则保留' : '还没有头像，显示昵称的第一个字' %></span>
+          <span class="hint">支持 JPG、PNG、GIF、WEBP，不超过 2MB</span>
+          <% if (currentUser.avatar_url) { %>
+            <label class="radio"><input type="checkbox" name="removeAvatar" value="1" id="avatar-remove" <%= form.removeAvatar ? 'checked' : '' %>> 删除头像，显示昵称第一个字</label>
+          <% } %>
+        </div>
+      </div>
+      <% if (errors.image) { %><span class="field-error"><%= errors.image %></span><% } %>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">保存</button>
+      <a class="btn" href="/users/<%= currentUser.id %>">取消</a>
+    </div>
+  </form>
+</div>
+
+<script>
+  // 选择头像后立即预览，并提前提示大小（服务器仍会再校验一次）
+  (function () {
+    var input = document.getElementById('avatar-input');
+    var preview = document.getElementById('avatar-preview');
+    var current = preview.previousElementSibling;
+    var nameText = document.getElementById('avatar-name');
+    var remove = document.getElementById('avatar-remove');
+    function showCurrent() {
+      preview.hidden = true;
+      current.hidden = false;
+    }
+    input.addEventListener('change', function () {
+      var file = input.files[0];
+      if (!file) {
+        showCurrent();
+        nameText.textContent = '未选择头像';
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        alert('头像不能超过 2MB');
+        input.value = '';
+        showCurrent();
+        return;
+      }
+      preview.src = URL.createObjectURL(file);
+      preview.hidden = false;
+      current.hidden = true;
+      nameText.textContent = file.name;
+      if (remove) {
+        remove.checked = false;
+      }
+    });
+  })();
+</script>
+
+<%- include('partials/footer') %>

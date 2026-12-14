@@ -1,4 +1,4 @@
-// 用户模块：F3 注册、F4 登录与退出、F10 个人主页
+// 用户模块：F3 注册、F4 登录与退出、F10 个人主页、F20 修改资料
 var bcrypt = require('bcryptjs');
 var studentModel = require('../models/studentModel');
 var userModel = require('../models/userModel');
@@ -6,6 +6,7 @@ var itemModel = require('../models/itemModel');
 var validate = require('../utils/validate');
 var auth = require('../middlewares/auth');
 var CONSTANTS = require('../utils/constants');
+var upload = require('../utils/upload');
 
 var BCRYPT_ROUNDS = 10;
 // 用户名不存在时也做一次同样耗时的比对，避免通过响应时间猜出哪些用户名已注册
@@ -210,7 +211,59 @@ function home(req, res, next) {
   });
 }
 
+// ---------- F20 修改资料 ----------
+
+function renderProfile(res, form, errors, status) {
+  res.status(status || 200).render('profile', { title: '修改资料', form: form, errors: errors });
+}
+
+function showProfile(req, res) {
+  renderProfile(res, { nickname: req.user.nickname }, {});
+}
+
+function updateProfile(req, res, next) {
+  var form = {
+    nickname: validate.str(req.body.nickname),
+    removeAvatar: req.body.removeAvatar === '1'
+  };
+  var errors = {};
+  if (!validate.between(form.nickname, 1, 12)) {
+    errors.nickname = '昵称需要 1–12 个字';
+  }
+  upload.check(req, errors);
+  if (req.file && !errors.image && validate.hasErrors(errors)) {
+    errors.image = '表单其他内容有误，请重新选择头像';
+  }
+  if (validate.hasErrors(errors)) {
+    return renderProfile(res, form, errors, 400);
+  }
+  var oldAvatar = req.user.avatar_url;
+  function saved(err, newUrl) {
+    if (err) {
+      return next(err);
+    }
+    var avatarUrl = newUrl || (form.removeAvatar ? null : oldAvatar);
+    userModel.updateProfile(req.user.id, form.nickname, avatarUrl, function (err) {
+      if (err) {
+        upload.remove(newUrl);
+        return next(err);
+      }
+      if (oldAvatar && oldAvatar !== avatarUrl) {
+        upload.remove(oldAvatar);
+      }
+      req.flash('success', '资料已保存');
+      res.redirect('/users/' + req.user.id);
+    });
+  }
+  if (req.file) {
+    return upload.save(req.file, saved);
+  }
+  saved(null, null);
+}
+
 module.exports = {
+  showProfile: showProfile,
+  updateProfile: updateProfile,
   showRegister: showRegister,
   register: register,
   showLogin: showLogin,

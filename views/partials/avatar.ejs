@@ -1,0 +1,3 @@
+<%# 头像：有上传的头像时显示图片，否则显示昵称第一个字。参数 nickname、url、size（'' / 'small' / 'large'） -%>
+<% var avatarSize = typeof size === 'string' && size ? ' avatar-' + size : ''; -%>
+<% if (url) { %><img class="avatar<%= avatarSize %>" src="<%= url %>" alt="<%= nickname %>的头像"><% } else { %><span class="avatar<%= avatarSize %>"><%= Array.from(nickname || '?')[0] %></span><% } -%>

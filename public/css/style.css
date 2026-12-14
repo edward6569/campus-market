@@ -201,7 +201,15 @@ textarea { resize: vertical; }
 /* ---------- 个人主页 ---------- */
 .profile { display: flex; align-items: center; gap: 14px; background: #fff; border-radius: var(--radius); padding: 16px; margin-top: 16px; }
 .profile h1 { margin: 0; font-size: 20px; }
-.avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--brand); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; flex-shrink: 0; }
+.avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--brand); display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; flex-shrink: 0; object-fit: cover; color: var(--ink); }
+img.avatar { display: block; background: var(--bg); }
+.avatar[hidden] { display: none; }
+.avatar-small { width: 24px; height: 24px; font-size: 12px; display: inline-flex; vertical-align: middle; margin-right: 6px; }
+img.avatar-small { display: inline-block; }
+.avatar-large { width: 96px; height: 96px; font-size: 40px; }
+.profile-main { flex: 1; min-width: 0; }
+.profile-edit { flex-shrink: 0; }
+.seller-link { display: inline-flex; align-items: center; }
 
 /* ---------- 私信 ---------- */
 .chat-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }

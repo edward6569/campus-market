@@ -4,7 +4,7 @@ var validate = require('../utils/validate');
 
 // 带卖家、分类、想要人数的查询
 var BASE_SELECT =
-  'SELECT i.*, u.nickname, u.status AS seller_status, (u.student_no IS NOT NULL) AS seller_verified, ' +
+  'SELECT i.*, u.nickname, u.avatar_url AS seller_avatar, u.status AS seller_status, (u.student_no IS NOT NULL) AS seller_verified, ' +
   'c.name AS category_name, ' +
   '(SELECT COUNT(*) FROM favorites f WHERE f.item_id = i.id) AS fav_count ' +
   'FROM items i ' +
