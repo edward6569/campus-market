@@ -13,7 +13,7 @@
   <% }); %>
 </div>
 
-<% if (q) { %><p class="muted">“<%= q %>”的搜索结果：<%= items.length %> 件</p><% } %>
+<% if (q) { %><p class="muted">“<%= q %>”的搜索结果：<%= total %> 件</p><% } %>
 
 <% if (items.length === 0) { %>
   <div class="empty">没有找到相关闲置</div>
@@ -23,6 +23,7 @@
       <%- include('partials/item-card', { item: item }) %>
     <% }); %>
   </div>
+  <%- include('partials/pager', { page: page, pages: pages, path: '/', query: { category: currentCategory, q: q } }) %>
 <% } %>
 
 <%- include('partials/footer') %>

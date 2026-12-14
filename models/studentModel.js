@@ -70,8 +70,32 @@ function upsertMany(conn, students, callback) {
   });
 }
 
+// 某个学号及其注册情况
+function findWithUser(studentNo, callback) {
+  db.query(
+    'SELECT s.student_no, s.real_name, u.id AS user_id FROM students s LEFT JOIN users u ON u.student_no = s.student_no WHERE s.student_no = ?',
+    [studentNo],
+    function (err, rows) {
+      callback(err, rows && rows[0] ? rows[0] : null);
+    }
+  );
+}
+
+// F17：只删除还没注册的学生（已注册的学号要保留，否则账号就没有对应的学生了）；callback(err, 删除行数)
+function deleteUnregistered(conn, studentNo, callback) {
+  conn.query(
+    'DELETE FROM students WHERE student_no = ? AND NOT EXISTS (SELECT 1 FROM users WHERE users.student_no = ?)',
+    [studentNo, studentNo],
+    function (err, result) {
+      callback(err, result ? result.affectedRows : 0);
+    }
+  );
+}
+
 module.exports = {
   LIST_LIMIT: LIST_LIMIT,
+  findWithUser: findWithUser,
+  deleteUnregistered: deleteUnregistered,
   findByNoAndName: findByNoAndName,
   search: search,
   stats: stats,

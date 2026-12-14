@@ -1,0 +1,45 @@
+<%- include('../partials/header') %>
+<%- include('../partials/admin-nav', { active: 'logs' }) %>
+
+<h1>操作记录</h1>
+<p class="muted">管理员的违规下架、恢复、封禁、解封、导入和删除名单都会记录在这里，共 <%= total %> 条。</p>
+
+<form method="get" action="/admin/logs" class="admin-inline-form">
+  <select name="action">
+    <option value="">全部操作</option>
+    <% Object.keys(ACTIONS).forEach(function (key) { %>
+      <option value="<%= key %>" <%= action === key ? 'selected' : '' %>><%= ACTIONS[key] %></option>
+    <% }); %>
+  </select>
+  <button type="submit" class="btn btn-primary">筛选</button>
+</form>
+
+<% if (logs.length === 0) { %>
+  <div class="empty">没有相关操作记录</div>
+<% } else { %>
+  <table class="table">
+    <thead><tr><th>时间</th><th>管理员</th><th>操作</th><th>对象</th><th>原因 / 说明</th></tr></thead>
+    <tbody>
+      <% logs.forEach(function (log) { %>
+        <tr>
+          <td><%= timeText(log.created_at) %></td>
+          <td><%= log.admin_name %></td>
+          <td><%= ACTIONS[log.action] || log.action %></td>
+          <td>
+            <% if (log.target_type === 'item') { %>
+              <a href="/items/<%= log.target_id %>"><%= log.item_title || ('商品 ' + log.target_id) %></a>
+            <% } else if (log.target_type === 'user') { %>
+              <a href="/admin/users/<%= log.target_id %>"><%= log.user_nickname || ('用户 ' + log.target_id) %></a>
+            <% } else { %>
+              学生名单
+            <% } %>
+          </td>
+          <td><%= log.reason || '' %></td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+  <%- include('../partials/pager', { page: page, pages: pages, path: '/admin/logs', query: { action: action } }) %>
+<% } %>
+
+<%- include('../partials/footer') %>

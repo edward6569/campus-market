@@ -13,7 +13,7 @@
     <span class="hint" id="roster-name">未选择文件</span>
     <button type="submit" class="btn btn-primary">导入</button>
   </form>
-  <p class="hint">支持教务系统导出的 .xls、.xlsx，或 .csv（UTF-8 / GBK），不超过 2MB。表格里要有“学号”“姓名”两列，标题行和备注行会自动跳过；学号已在名单里的只更新姓名，不影响已注册的账号。</p>
+  <p class="hint">支持教务系统导出的 .xls、.xlsx，或 .csv（UTF-8 / GBK），不超过 2MB。表格里要有“学号”“姓名”两列，标题行和备注行会自动跳过；学号已在名单里的只更新姓名，不影响已注册的账号。导错的学生可以在下面删除（已注册的学号不能删除）。</p>
 </section>
 
 <form method="get" action="/admin/students" class="admin-inline-form">
@@ -26,7 +26,7 @@
 <% } else { %>
   <table class="table">
     <thead>
-      <tr><th>学号</th><th>姓名</th><th>导入时间</th><th>注册情况</th></tr>
+      <tr><th>学号</th><th>姓名</th><th>导入时间</th><th>注册情况</th><th></th></tr>
     </thead>
     <tbody>
       <% students.forEach(function (s) { %>
@@ -39,6 +39,15 @@
               <a href="/admin/users/<%= s.user_id %>"><%= s.username %></a><%= s.user_status === 0 ? '（已封禁）' : '' %>
             <% } else { %>
               <span class="muted">未注册</span>
+            <% } %>
+          </td>
+          <td>
+            <% if (!s.user_id) { %>
+              <%# 确认框用固定文字，不拼接学号姓名（审查 R-04） %>
+              <form method="post" action="/admin/students/delete" class="inline-form" onsubmit="return confirm('确定从名单中删除这名学生吗？删除后该学号将不能注册。');">
+                <input type="hidden" name="studentNo" value="<%= s.student_no %>">
+                <button type="submit" class="btn btn-small">删除</button>
+              </form>
             <% } %>
           </td>
         </tr>

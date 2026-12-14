@@ -1,0 +1,14 @@
+<%# 分页：page 当前页，pages 总页数，path 页面地址，query 其他要保留的参数（如 category、q） %>
+<% if (pages > 1) { %>
+  <% var link = function (p) {
+       var parts = [];
+       Object.keys(query).forEach(function (k) { if (query[k]) { parts.push(k + '=' + encodeURIComponent(query[k])); } });
+       if (p > 1) { parts.push('page=' + p); }
+       return path + (parts.length ? '?' + parts.join('&') : '');
+     }; %>
+  <nav class="pager">
+    <% if (page > 1) { %><a class="btn btn-small" href="<%= link(page - 1) %>">上一页</a><% } else { %><span class="btn btn-small disabled">上一页</span><% } %>
+    <span class="muted">第 <%= page %> / <%= pages %> 页</span>
+    <% if (page < pages) { %><a class="btn btn-small" href="<%= link(page + 1) %>">下一页</a><% } else { %><span class="btn btn-small disabled">下一页</span><% } %>
+  </nav>
+<% } %>

@@ -6,6 +6,10 @@ var path = require('path');
 var XLSX = require('xlsx');
 
 // 整理后的真实名单（含姓名学号，已加入 .gitignore），initdb 重建数据库后据此导回
+// 一份名单最多读取的行数、列数（一个学院的名单也远小于这个数）
+var MAX_ROWS = 20000;
+var MAX_COLS = 50;
+
 var LOCAL_FILE = path.join(__dirname, '..', 'data', 'students.local.csv');
 
 // CSV 可能是 UTF-8（带或不带 BOM），也可能是 Excel 默认的 GBK
@@ -80,13 +84,21 @@ function toRows(buf, filename) {
   }
   var wb;
   try {
-    wb = XLSX.read(buf, { type: 'buffer', dense: true });
+    wb = XLSX.read(buf, { type: 'buffer', dense: true, sheetRows: MAX_ROWS });
   } catch (e) {
     throw new Error('无法读取该文件，请确认是教务系统导出的 Excel 名单');
   }
   var sheet = wb.Sheets[wb.SheetNames[0]];
   if (!sheet) {
     throw new Error('文件里没有工作表');
+  }
+  // 表格范围（!ref）由文件自己声明，几 KB 的文件也能声明成上百万行、上万列，
+  // 按声明范围展开会耗尽内存（审查 R-17），所以只读前 MAX_ROWS 行、MAX_COLS 列
+  if (sheet['!ref']) {
+    var range = XLSX.utils.decode_range(sheet['!ref']);
+    range.e.r = Math.min(range.e.r, range.s.r + MAX_ROWS - 1);
+    range.e.c = Math.min(range.e.c, range.s.c + MAX_COLS - 1);
+    sheet['!ref'] = XLSX.utils.encode_range(range);
   }
   return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '', blankrows: false }).map(function (r) {
     return r.map(cellText);
@@ -158,8 +170,22 @@ function saveLocal(students) {
   fs.writeFileSync(LOCAL_FILE, '﻿' + lines.join('\n') + '\n');
 }
 
+// 从 data/students.local.csv 中去掉某个学号（后台删除名单学生时调用）
+function removeLocal(studentNo) {
+  var list = readLocal();
+  var rest = list.filter(function (s) { return s[0] !== studentNo; });
+  if (rest.length === list.length) {
+    return;
+  }
+  fs.unlinkSync(LOCAL_FILE);
+  if (rest.length) {
+    saveLocal(rest);
+  }
+}
+
 module.exports = {
   LOCAL_FILE: LOCAL_FILE,
+  removeLocal: removeLocal,
   toRows: toRows,
   extractStudents: extractStudents,
   readLocal: readLocal,

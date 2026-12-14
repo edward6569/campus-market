@@ -202,6 +202,78 @@ function importStudents(req, res, next) {
   });
 }
 
+// F17：删除名单中还没注册的学生（导错名单时使用）
+function deleteStudent(req, res, next) {
+  var studentNo = validate.str(req.body.studentNo);
+  if (!/^\d{1,20}$/.test(studentNo)) {
+    return res.status(404).render('404');
+  }
+  studentModel.findWithUser(studentNo, function (err, student) {
+    if (err) {
+      return next(err);
+    }
+    if (!student) {
+      return res.status(404).render('404');
+    }
+    if (student.user_id) {
+      req.flash('error', '学号 ' + studentNo + ' 已经注册，不能从名单中删除（如需停用请封禁该用户）');
+      return res.redirect('/admin/students');
+    }
+    db.withTransaction(function (conn, done) {
+      studentModel.deleteUnregistered(conn, studentNo, function (err, deleted) {
+        if (err || !deleted) {
+          return done(err, 0);
+        }
+        adminLogModel.create(conn, {
+          adminId: req.user.id, action: 'delete_student', targetType: 'student', targetId: 0,
+          reason: ('删除名单学生 ' + student.student_no + ' ' + student.real_name).slice(0, 100)
+        }, function (err) {
+          done(err, 1);
+        });
+      });
+    }, function (err, deleted) {
+      if (err) {
+        return next(err);
+      }
+      if (!deleted) {
+        req.flash('error', '学号 ' + studentNo + ' 刚刚被注册，不能删除');
+        return res.redirect('/admin/students');
+      }
+      try {
+        roster.removeLocal(studentNo);
+      } catch (e) {
+        console.error(e);
+      }
+      req.flash('success', '已从名单中删除 ' + student.student_no + ' ' + student.real_name);
+      res.redirect('/admin/students');
+    });
+  });
+}
+
+// ---------- F19 操作记录 ----------
+
+function logs(req, res, next) {
+  var action = validate.str(req.query.action);
+  if (!Object.prototype.hasOwnProperty.call(adminLogModel.ACTIONS, action)) {
+    action = '';
+  }
+  var page = validate.toId(validate.str(req.query.page)) || 1;
+  adminLogModel.list(action, page, function (err, result) {
+    if (err) {
+      return next(err);
+    }
+    res.render('admin/logs', {
+      title: '操作记录',
+      logs: result.logs,
+      total: result.total,
+      page: result.page,
+      pages: result.pages,
+      action: action,
+      ACTIONS: adminLogModel.ACTIONS
+    });
+  });
+}
+
 // ---------- F14 用户管理 ----------
 
 function users(req, res, next) {
@@ -404,6 +476,8 @@ function restore(req, res, next) {
 module.exports = {
   students: students,
   importStudents: importStudents,
+  deleteStudent: deleteStudent,
+  logs: logs,
   categories: categories,
   createCategory: createCategory,
   updateCategory: updateCategory,

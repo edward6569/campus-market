@@ -129,7 +129,7 @@ CREATE TABLE private_messages (
 CREATE TABLE admin_logs (
   id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   admin_id     INT UNSIGNED NOT NULL COMMENT '操作的管理员',
-  action       VARCHAR(20)  NOT NULL COMMENT 'takedown、restore、ban、unban、import',
+  action       VARCHAR(20)  NOT NULL COMMENT 'takedown、restore、ban、unban、import、delete_student',
   target_type  VARCHAR(10)  NOT NULL COMMENT 'item、user 或 student（导入名单时 target_id 为 0）',
   target_id    INT UNSIGNED NOT NULL COMMENT '商品 id 或用户 id；导入名单为 0',
   reason       VARCHAR(100) NULL     COMMENT '下架或封禁原因；导入名单时为文件名与人数',

@@ -239,3 +239,8 @@ textarea { resize: vertical; }
 .roster-choose { position: relative; cursor: pointer; }
 .roster-choose input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .roster-choose:focus-within { outline: 2px solid var(--brand); }
+
+/* 分页 */
+.pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 20px 0; }
+.btn.disabled { opacity: .4; pointer-events: none; }
+.row-item.row-disabled { opacity: .7; }

@@ -1,0 +1,44 @@
+<%- include('partials/header') %>
+
+<div class="page-head">
+  <h1>我的想要</h1>
+</div>
+
+<% if (items.length === 0) { %>
+  <div class="empty">还没有想要的宝贝，<a href="/">去逛逛</a></div>
+<% } else { %>
+  <ul class="row-list">
+    <% items.forEach(function (item) { %>
+      <li class="row-item <%= item.visible ? '' : 'row-disabled' %>">
+        <% if (item.visible) { %>
+          <a href="/items/<%= item.id %>" class="row-thumb">
+            <img src="<%= imageSrc(item.image_url) %>" alt="" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+          </a>
+        <% } else { %>
+          <span class="row-thumb"><img src="/img/default-item.svg" alt=""></span>
+        <% } %>
+        <div class="row-main">
+          <% if (item.visible) { %>
+            <a href="/items/<%= item.id %>" class="row-title"><%= item.title %></a>
+            <div>
+              <span class="price <%= Number(item.price) === 0 ? 'free' : '' %>"><%= priceText(item.price) %></span>
+              <span class="status-pill status-<%= item.status %>"><%= statusText(item.status) %></span>
+            </div>
+            <div class="muted">卖家 <%= item.nickname %> · <%= item.fav_count %> 人想要 · <%= timeText(item.fav_at) %> 想要</div>
+          <% } else { %>
+            <span class="row-title"><%= item.title %></span>
+            <div class="muted">宝贝已下架 · <%= timeText(item.fav_at) %> 想要</div>
+          <% } %>
+        </div>
+        <div class="row-actions">
+          <form method="post" action="/items/<%= item.id %>/favorite" class="inline-form">
+            <input type="hidden" name="back" value="/favorites">
+            <button type="submit" class="btn btn-small">取消想要</button>
+          </form>
+        </div>
+      </li>
+    <% }); %>
+  </ul>
+<% } %>
+
+<%- include('partials/footer') %>

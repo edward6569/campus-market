@@ -35,19 +35,37 @@ function affected(callback) {
 }
 
 // F1：首页列表，可按分类、关键字筛选
+// F1 首页分页：每页 PAGE_SIZE 件；callback(err, { items, total })
+var PAGE_SIZE = 20;
+
 function listPublic(options, callback) {
-  var sql = BASE_SELECT + 'WHERE ' + PUBLIC_CONDITION;
+  var where = 'WHERE ' + PUBLIC_CONDITION;
   var params = [];
   if (options.categoryId) {
-    sql += ' AND i.category_id = ?';
+    where += ' AND i.category_id = ?';
     params.push(options.categoryId);
   }
   if (options.q) {
     var like = validate.likeParam(options.q);
-    sql += ' AND (i.title LIKE ? OR i.description LIKE ?)';
+    where += ' AND (i.title LIKE ? OR i.description LIKE ?)';
     params.push(like, like);
   }
-  db.query(sql + ORDER_NEWEST, params, callback);
+  db.query('SELECT COUNT(*) AS total FROM items i JOIN users u ON u.id = i.user_id ' + where, params, function (err, rows) {
+    if (err) {
+      return callback(err);
+    }
+    var total = rows[0].total;
+    var pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    // 页码超出范围时显示最后一页
+    var page = Math.min(options.page || 1, pages);
+    db.query(
+      BASE_SELECT + where + ORDER_NEWEST + ' LIMIT ? OFFSET ?',
+      params.concat([PAGE_SIZE, (page - 1) * PAGE_SIZE]),
+      function (err, items) {
+        callback(err, { items: items, total: total, page: page, pages: pages });
+      }
+    );
+  });
 }
 
 function findDetail(id, callback) {
@@ -167,6 +185,7 @@ function listTakenDown(callback) {
 }
 
 module.exports = {
+  PAGE_SIZE: PAGE_SIZE,
   listPublic: listPublic,
   findDetail: findDetail,
   findById: findById,

@@ -20,6 +20,7 @@
       <% } else if (currentUser) { %>
         <a href="/items/publish" class="nav-publish">发布闲置</a>
         <a href="/items/my">我的发布</a>
+        <a href="/favorites">我的想要</a>
         <a href="/chats">私信<% if (unreadCount > 0) { %><span class="badge"><%= unreadCount %></span><% } %></a>
         <a href="/users/<%= currentUser.id %>" class="nav-user"><%= currentUser.nickname %></a>
       <% } else { %>

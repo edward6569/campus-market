@@ -290,6 +290,50 @@
     "source": "M1 默认规则 6；需求 F13"
   },
   {
+    "id": "T-F1-21",
+    "feature": "F1 商品列表",
+    "title": "在售商品超过 20 件时首页分页，最新在前，两页不重复",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "演示数据 11 件 + 小张学长再发布 10 件（共 21 件）；游客",
+    "steps": [
+      "游客 GET /",
+      "GET /?page=2"
+    ],
+    "expected": "第 1 页 20 张卡片，最前面是最新发布的商品；分页条显示“第 1 / 2 页”，“上一页”不可点，“下一页”链接 /?page=2；第 2 页 1 张卡片，不与第 1 页重复，“上一页”链接回 /",
+    "source": "需求 F1（V1.3 分页）；M2 R01"
+  },
+  {
+    "id": "T-F1-22",
+    "feature": "F1 商品列表",
+    "title": "分页与分类、关键字一起使用：链接保留条件，搜索显示总件数",
+    "type": "正常",
+    "route": "R01 GET /",
+    "precondition": "同上；再在分类 1 下发布带“M4分页”字样的商品共 21 件",
+    "steps": [
+      "GET /?category=7",
+      "GET /?q=商品",
+      "GET /?category=1&q=M4分页",
+      "GET /?category=1&q=M4分页&page=2"
+    ],
+    "expected": "分类“其他”11 件时只有一页、不显示分页条；搜索提示的件数为全部结果数（不是本页件数）；分类 + 关键字 21 件时第 1 页 20 件，下一页链接同时带 category 和 q；第 2 页 1 件，上一页链接保留两者，搜索框和分类保持",
+    "source": "需求 F1（V1.3 分页）"
+  },
+  {
+    "id": "T-F1-23",
+    "feature": "F1 商品列表",
+    "title": "页码不合法或超出范围时不报错",
+    "type": "异常",
+    "route": "R01 GET /",
+    "precondition": "首页共 2 页",
+    "steps": [
+      "GET /?page=0、-1、abc、1.5、1' OR '1'='1",
+      "GET /?page=99"
+    ],
+    "expected": "不合法的页码都返回 200 并显示第 1 页；超出范围显示最后一页（第 2 / 2 页）",
+    "source": "需求 F1 失败处理（V1.3）"
+  },
+  {
     "id": "T-F2-01",
     "feature": "F2 商品详情",
     "title": "游客查看在售商品显示完整信息且浏览量 +1",
@@ -3336,6 +3380,162 @@
     ],
     "expected": "普通用户两次都是 403；游客跳到 /login?next=%2Fadmin%2Fstudents；students 人数不变，越权提交的学号没有写入",
     "source": "需求 F17（V1.2）"
+  },
+  {
+    "id": "T-F17-09",
+    "feature": "F17 学生名单管理",
+    "title": "删除名单中未注册的学生，写操作记录，之后该学号不能注册",
+    "type": "正常",
+    "route": "A16 POST /admin/students/delete",
+    "precondition": "admin 已登录；2023001012 何小美未注册",
+    "steps": [
+      "在名单页对 2023001012 点“删除”并确认",
+      "用该学号和姓名注册"
+    ],
+    "expected": "302 /admin/students，提示“已从名单中删除 2023001012 何小美”；students 少 1 条，名单表格里没有该学号；admin_logs 多一条 delete_student 记录（target_type student），操作记录页显示“删除名单学生”；注册提示“学号与姓名不匹配”；未注册学生行的确认框为固定文字（R-04）",
+    "source": "需求 F17（V1.3）"
+  },
+  {
+    "id": "T-F17-10",
+    "feature": "F17 学生名单管理",
+    "title": "已注册的学号不能删除；学号不存在或格式不对返回 404；非管理员不能删除",
+    "type": "异常",
+    "route": "A16 POST /admin/students/delete",
+    "precondition": "admin、zhangsan 已登录",
+    "steps": [
+      "admin 删除已注册的 2023001001",
+      "admin 删除 9999999999 和 1' OR '1'='1",
+      "zhangsan 和游客提交删除"
+    ],
+    "expected": "已注册：跳回名单页，提示“已经注册，不能从名单中删除”，该行没有删除按钮；不存在或格式不对：404；普通用户 403，游客跳登录；students 人数和 admin_logs 条数都不变",
+    "source": "需求 F17 失败处理（V1.3）"
+  },
+  {
+    "id": "T-F18-01",
+    "feature": "F18 我的想要",
+    "title": "查看我的想要：列出想要过的商品，显示价格、状态和卖家",
+    "type": "正常",
+    "route": "R22 GET /favorites",
+    "precondition": "五五开（wangwu）已登录；演示数据中想要了商品 1、5、9、16",
+    "steps": [
+      "点击导航“我的想要”"
+    ],
+    "expected": "200；导航有“我的想要”；列出 1、5、9、16 共 4 件（与 favorites 表一致），最近想要的在前；在售商品显示标题链接、价格、状态和卖家昵称",
+    "source": "需求 F18（V1.3）"
+  },
+  {
+    "id": "T-F18-02",
+    "feature": "F18 我的想要",
+    "title": "商品违规下架或卖家被封禁后，列表显示“宝贝已下架”，仍可取消",
+    "type": "正常",
+    "route": "R22 GET /favorites、R17 POST /items/:id/favorite",
+    "precondition": "商品 16 已被违规下架；李同学想要了封禁用户的商品 15",
+    "steps": [
+      "五五开打开我的想要，对 16 点“取消想要”",
+      "李同学打开我的想要"
+    ],
+    "expected": "16 号显示“宝贝已下架”，没有详情链接；取消后跳回 /favorites，提示“已取消想要”，favorites 删除该条；李同学的列表中 15 号也显示“宝贝已下架”",
+    "source": "需求 F18（V1.3）；M1 F2 下架规则"
+  },
+  {
+    "id": "T-F18-03",
+    "feature": "F18 我的想要",
+    "title": "在列表里取消在售商品的想要；back 参数只接受 /favorites",
+    "type": "正常",
+    "route": "R17 POST /items/:id/favorite",
+    "precondition": "五五开已登录",
+    "steps": [
+      "在我的想要页对商品 5 点“取消想要”",
+      "提交 back=https://evil.example.com/ 取消商品 9"
+    ],
+    "expected": "302 /favorites，列表不再有 5 号，商品 5 的想要人数减 1；back 不是 /favorites 时跳回商品详情 /items/9，不跳外站",
+    "source": "需求 F18（V1.3）；M3 R-11 跳转规则"
+  },
+  {
+    "id": "T-F18-04",
+    "feature": "F18 我的想要",
+    "title": "没有想要时给出提示；游客和管理员不能访问",
+    "type": "异常",
+    "route": "R22 GET /favorites",
+    "precondition": "五五开取消全部想要",
+    "steps": [
+      "五五开打开我的想要",
+      "游客、admin 访问 /favorites"
+    ],
+    "expected": "提示“还没有想要的宝贝，去逛逛”；游客 302 到 /login?next=%2Ffavorites；管理员 403",
+    "source": "需求 F18 失败处理（V1.3）；NF4"
+  },
+  {
+    "id": "T-F19-01",
+    "feature": "F19 操作记录",
+    "title": "管理员查看操作记录：最新在前，显示时间、管理员、操作、对象和原因",
+    "type": "正常",
+    "route": "A17 GET /admin/logs",
+    "precondition": "admin 已登录；演示数据有下架 14、封禁 5 两条记录",
+    "steps": [
+      "点击后台导航“操作记录”"
+    ],
+    "expected": "200；导航“操作记录”为当前页；共 2 条；封禁记录在前，显示 admin、“封禁用户”、对象“六六”链接 /admin/users/5、封禁原因；下架记录的对象链接到商品 14",
+    "source": "需求 F19（V1.3）；NF10"
+  },
+  {
+    "id": "T-F19-02",
+    "feature": "F19 操作记录",
+    "title": "新的管理操作立即出现在记录中；按操作类型筛选",
+    "type": "正常",
+    "route": "A12、A17 GET /admin/logs?action=",
+    "precondition": "admin 已登录",
+    "steps": [
+      "违规下架商品 16",
+      "打开操作记录",
+      "选“违规下架”筛选",
+      "提交不认识的类型 ban' OR 1=1 -- "
+    ],
+    "expected": "最新一条是刚才的下架（对象商品 16、原因正确），共 3 条；筛选后只有 2 条违规下架，下拉框保持选中；不认识的类型按全部显示，不报错",
+    "source": "需求 F19（V1.3）；NF2"
+  },
+  {
+    "id": "T-F19-03",
+    "feature": "F19 操作记录",
+    "title": "记录超过 30 条时分页，翻页保留筛选条件",
+    "type": "正常",
+    "route": "A17 GET /admin/logs?page=",
+    "precondition": "再插入 31 条解封记录（共 34 条）",
+    "steps": [
+      "打开操作记录第 1、2 页",
+      "筛选“解封用户”后打开第 2 页",
+      "打开 page=99 和 page=abc"
+    ],
+    "expected": "第 1 页 30 行，显示“第 1 / 2 页”和下一页链接；第 2 页 4 行；筛选后翻页，上一页链接为 /admin/logs?action=unban；page=99 显示最后一页（第 2 / 2 页），page=abc 显示第 1 页",
+    "source": "需求 F19（V1.3）"
+  },
+  {
+    "id": "T-F19-04",
+    "feature": "F19 操作记录",
+    "title": "只有管理员能查看操作记录",
+    "type": "异常",
+    "route": "A17 GET /admin/logs",
+    "precondition": "zhangsan 已登录；游客",
+    "steps": [
+      "zhangsan、游客访问 /admin/logs"
+    ],
+    "expected": "普通用户 403；游客 302 到 /login?next=%2Fadmin%2Flogs",
+    "source": "需求 F19 失败处理（V1.3）；NF4"
+  },
+  {
+    "id": "T-R17-01",
+    "feature": "代码审查回归",
+    "title": "声明超大表格范围的 xlsx 不会耗尽服务器内存（R-17）",
+    "type": "异常",
+    "route": "A15 POST /admin/students/import",
+    "precondition": "admin 已登录",
+    "steps": [
+      "生成 19999 名学生、表格范围声明为 A1:XFD20000 的 xlsx（小于 2MB）",
+      "直接调用 roster.toRows 解析",
+      "在后台导入该文件"
+    ],
+    "expected": "解析结果最多 50 列、20000 行，5 秒内完成；导入后跳回名单页，提示“名单共 19999 人，新增 19999 人”，students 多 19999 条，服务仍正常响应。修复前同一文件会使 Node 进程内存耗尽退出",
+    "source": "M3 审查 R-17"
   },
   {
     "id": "T-NF2-01",

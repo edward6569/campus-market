@@ -931,7 +931,7 @@ module.exports = {
         await evalJs(page, "document.querySelector('.nav-toggle-label').click(); true");
         lay = await callInPage(page, pageLayout);
         ctx.check('T-NF8-05', '点“菜单”后导航展开', lay.navDisplay, 'flex');
-        ctx.check('T-NF8-05', '展开后显示首页、发布闲置、我的发布、私信、昵称', lay.navLinks, /首页,发布闲置,我的发布,私信\d*,小张学长/);
+        ctx.check('T-NF8-05', '展开后显示首页、发布闲置、我的发布、我的想要、私信、昵称', lay.navLinks, /首页,发布闲置,我的发布,我的想要,私信\d*,小张学长/);
         ctx.check('T-NF8-05', '展开后仍没有横向滚动', lay.scrollWidth <= lay.innerWidth, true);
         await actAndWait(page, "Array.prototype.slice.call(document.querySelectorAll('.nav a')).filter(function (a) { return a.textContent.trim() === '我的发布'; })[0].click(); true");
         lay = await callInPage(page, pageLayout);
@@ -959,7 +959,7 @@ module.exports = {
         ctx.check('T-NF8-07', '商品卡片一行四个', lay.perRow, 4);
         ctx.check('T-NF8-07', '导航直接横向显示', lay.navDisplay, 'flex');
         ctx.check('T-NF8-07', '隐藏“菜单”按钮', lay.labelDisplay, 'none');
-        ctx.check('T-NF8-07', '导航链接可见', lay.navLinks, /首页,发布闲置,我的发布,私信\d*,小张学长/);
+        ctx.check('T-NF8-07', '导航链接可见', lay.navLinks, /首页,发布闲置,我的发布,我的想要,私信\d*,小张学长/);
         ctx.check('T-NF8-07', '没有横向滚动', lay.scrollWidth <= lay.innerWidth, true);
         lay = await layoutOf(page, '/users/2');
         ctx.check('T-NF8-07', '个人主页商品一行四个', lay.perRow, 4);

@@ -22,6 +22,7 @@ router.post('/items/:id/edit', auth.requireMember, upload.itemImage, itemControl
 router.post('/items/:id/status', auth.requireMember, itemController.changeStatus);
 router.post('/items/:id/messages', auth.requireMember, messageController.create);
 router.post('/items/:id/favorite', auth.requireMember, favoriteController.toggle);
+router.get('/favorites', auth.requireMember, favoriteController.list);
 router.post('/items/:id/chat', auth.requireMember, chatController.start);
 
 router.post('/messages/:id/delete', auth.requireMember, messageController.remove);

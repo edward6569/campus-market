@@ -86,8 +86,18 @@ module.exports = {
       return ctx.q('SELECT id, user_id, status, title, category_id, price, condition_level, image_url, description FROM items ORDER BY id DESC LIMIT 1');
     }
 
+    // 首页每页 20 件（F1 分页），逐页查找
     async function homeHas(text) {
-      return ctx.body((await ctx.guest.get('/')).text).indexOf(text) !== -1;
+      for (var p = 1; p <= 20; p++) {
+        var page = ctx.body((await ctx.guest.get('/?page=' + p)).text);
+        if (page.indexOf(text) !== -1) {
+          return true;
+        }
+        if (page.indexOf('page=' + (p + 1) + '">下一页') === -1) {
+          return false;
+        }
+      }
+      return false;
     }
 
     // 发布一次（期望校验失败）：停留在发布页、出现指定提示、不写库
