@@ -93,6 +93,16 @@ textarea { resize: vertical; }
 .radio { flex-direction: row !important; align-items: center; gap: 6px !important; font-weight: normal !important;
   border: 1px solid #dcdcdc; border-radius: 18px; padding: 6px 12px; cursor: pointer; }
 .field-error { color: var(--danger); font-size: 13px; font-weight: normal; }
+/* 商品图片：左侧预览，右侧选择按钮与说明 */
+.image-field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-weight: 600; font-size: 14px; }
+.image-picker { display: flex; gap: 12px; align-items: flex-start; }
+.image-picker img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; background: var(--bg); flex: none; }
+.image-picker-body { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.image-picker-body .hint { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.form .image-choose { position: relative; flex-direction: row; font-weight: normal; cursor: pointer; }
+.image-choose input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.image-choose:focus-within { outline: 2px solid var(--brand); }
 .form-actions { display: flex; gap: 10px; }
 .form-actions .btn { flex: 1; }
 .form-page { max-width: 640px; margin: 0 auto; }

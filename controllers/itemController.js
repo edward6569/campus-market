@@ -4,6 +4,7 @@ var itemModel = require('../models/itemModel');
 var messageModel = require('../models/messageModel');
 var favoriteModel = require('../models/favoriteModel');
 var validate = require('../utils/validate');
+var upload = require('../utils/upload');
 var auth = require('../middlewares/auth');
 var CONSTANTS = require('../utils/constants');
 
@@ -61,6 +62,22 @@ function checkCategory(form, errors, callback) {
   });
 }
 
+// 校验上传的图片；表单其他内容有误时，提示重新选择（浏览器不会保留已选的文件）
+function checkImage(req, errors) {
+  upload.check(req, errors);
+  if (req.file && !errors.image && validate.hasErrors(errors)) {
+    errors.image = '表单其他内容有误，请重新选择图片';
+  }
+}
+
+// 有新图片时写入磁盘，回调得到地址；没有时得到 null
+function saveImage(file, callback) {
+  if (!file) {
+    return callback(null, null);
+  }
+  upload.save(file, callback);
+}
+
 function showPublish(req, res, next) {
   renderForm(res, next, { form: {}, errors: {} });
 }
@@ -71,15 +88,23 @@ function publish(req, res, next) {
     if (err) {
       return next(err);
     }
+    checkImage(req, parsed.errors);
     if (validate.hasErrors(parsed.errors)) {
       return renderForm(res, next, { form: parsed.form, errors: parsed.errors });
     }
-    itemModel.create(req.user.id, parsed.form, function (err) {
+    saveImage(req.file, function (err, imageUrl) {
       if (err) {
         return next(err);
       }
-      req.flash('success', '发布成功');
-      res.redirect('/items/my');
+      parsed.form.imageUrl = imageUrl;
+      itemModel.create(req.user.id, parsed.form, function (err) {
+        if (err) {
+          upload.remove(imageUrl);
+          return next(err);
+        }
+        req.flash('success', '发布成功');
+        res.redirect('/items/my');
+      });
     });
   });
 }
@@ -185,7 +210,6 @@ function showEdit(req, res, next) {
         categoryId: String(item.category_id),
         price: item.price,
         conditionLevel: String(item.condition_level),
-        imageUrl: item.image_url || '',
         description: item.description
       },
       errors: {}
@@ -200,19 +224,33 @@ function edit(req, res, next) {
       if (err) {
         return next(err);
       }
+      checkImage(req, parsed.errors);
       if (validate.hasErrors(parsed.errors)) {
         return renderForm(res, next, { item: item, form: parsed.form, errors: parsed.errors });
       }
-      itemModel.update(item.id, req.user.id, parsed.form, function (err, affected) {
+      saveImage(req.file, function (err, newUrl) {
         if (err) {
           return next(err);
         }
-        if (affected === 0) {
-          req.flash('error', '商品状态已变化，未能保存');
-          return res.redirect('/items/my');
-        }
-        req.flash('success', '修改已保存');
-        res.redirect('/items/' + item.id);
+        // 换了新图或勾选删除时，旧图不再使用；否则保留原图
+        var dropOld = !!newUrl || parsed.form.removeImage;
+        parsed.form.imageUrl = newUrl || (dropOld ? null : item.image_url);
+        itemModel.update(item.id, req.user.id, parsed.form, function (err, affected) {
+          if (err) {
+            upload.remove(newUrl);
+            return next(err);
+          }
+          if (affected === 0) {
+            upload.remove(newUrl);
+            req.flash('error', '商品状态已变化，未能保存');
+            return res.redirect('/items/my');
+          }
+          if (dropOld) {
+            upload.remove(item.image_url);
+          }
+          req.flash('success', '修改已保存');
+          res.redirect('/items/' + item.id);
+        });
       });
     });
   });

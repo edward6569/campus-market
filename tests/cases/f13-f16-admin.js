@@ -66,7 +66,6 @@ function itemForm(categoryId, title) {
     categoryId: String(categoryId),
     price: '10',
     conditionLevel: '2',
-    imageUrl: '',
     description: '这是一件用于自动化测试的商品，请勿购买。'
   };
 }

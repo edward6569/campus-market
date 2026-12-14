@@ -22,7 +22,12 @@ Object.keys(viewHelpers).forEach(function (name) {
   app.locals[name] = viewHelpers[name];
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+// nosniff：浏览器按扩展名对应的类型处理上传的图片，不自行猜测内容类型
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: function (res) {
+    res.set('X-Content-Type-Options', 'nosniff');
+  }
+}));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 app.use(session({
   secret: process.env.SESSION_SECRET,

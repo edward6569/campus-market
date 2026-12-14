@@ -1111,29 +1111,33 @@
   {
     "id": "T-F5-11",
     "feature": "F5 发布闲置",
-    "title": "http/https/255 字符图片链接可发布，不填使用默认图",
+    "title": "选择 JPG、PNG、GIF、WEBP 图片上传可发布，不选使用默认图",
     "type": "正常",
-    "route": "R09 POST /items、R11 GET /items/:id",
+    "route": "R09 POST /items、R11 GET /items/:id、R01 GET /",
     "precondition": "A 已登录",
     "steps": [
-      "分别发布 http、https、255 字符链接、空链接",
-      "查看详情页"
+      "分别选择 PNG、JPG、GIF、WEBP 图片发布",
+      "打开详情页、首页，直接访问图片地址",
+      "选择文件名为 ../../app.js.png 的图片发布",
+      "不选图片发布"
     ],
-    "expected": "链接原样入库，详情页显示该图片；空链接 image_url 为 NULL，详情页显示 /img/default-item.svg",
-    "source": "需求 F5、审查 R-08"
+    "expected": "均 302 /items/my，items 多一条；image_url 为 /uploads/32 位随机名.对应扩展名，文件存在于 public/uploads；详情页和首页卡片显示该图片；图片地址 200、Content-Type image/png、带 nosniff；带路径的文件名不被使用；不选图片时 image_url 为 NULL，详情页显示 /img/default-item.svg",
+    "source": "需求 F5（V1.1 选择图片上传）、审查 R-08"
   },
   {
     "id": "T-F5-12",
     "feature": "F5 发布闲置",
-    "title": "javascript:、ftp、256 字符、无协议头的图片链接被拒绝",
+    "title": "伪装成图片的 SVG、文本文件、超过 2MB 的图片被拒绝",
     "type": "异常",
     "route": "R09 POST /items",
     "precondition": "A 已登录",
     "steps": [
-      "分别提交以上链接"
+      "选择内容为 SVG 脚本、扩展名为 .png 的文件发布",
+      "选择文本文件发布",
+      "选择超过 2MB 的图片发布"
     ],
-    "expected": "200，仅提示“图片链接需以 http:// 或 https:// 开头…”，不写库",
-    "source": "审查 R-08"
+    "expected": "均 200 停留在发布页，只有一条图片提示：前两种“只能上传 JPG、PNG、GIF、WEBP 格式的图片”，第三种“图片不能超过 2MB”；标题等已填内容保留；items 不新增；public/uploads 没有新文件",
+    "source": "需求 F5 失败处理、审查 R-08"
   },
   {
     "id": "T-F5-13",
@@ -1169,9 +1173,9 @@
     "route": "R09 POST /items",
     "precondition": "A 已登录",
     "steps": [
-      "提交标题“灯”、分类5、价格1.234、成色4、图片 javascript:、描述 4 字"
+      "选择一张合法图片，同时提交标题“灯”、分类5、价格1.234、成色4、描述 4 字"
     ],
-    "expected": "200；4 条字段提示；标题、分类、价格、成色、图片、描述均回填；不写库",
+    "expected": "200；标题、价格、描述各一条提示，另提示“表单其他内容有误，请重新选择图片”；标题、分类、价格、成色、描述均回填；不写库；图片没有保存到 public/uploads",
     "source": "R09 失败处理、流程图 4.2"
   },
   {
@@ -1914,22 +1918,22 @@
     "route": "R13 POST /items/:id/edit",
     "precondition": "商品 1（A，在售）",
     "steps": [
-      "A 提交新标题、价格19.9、成色4、图片链接、新描述"
+      "A 提交新标题、价格19.9、成色4、新描述，并选择一张图片"
     ],
-    "expected": "302 /items/1；数据库更新；status/views/想要数不变；详情显示“修改已保存”及新内容；首页显示新标题",
+    "expected": "302 /items/1；数据库内容更新，image_url 为 /uploads/随机名.png；status/views/想要数不变；详情显示“修改已保存”、新内容和新图片；首页显示新标题",
     "source": "需求 F11"
   },
   {
     "id": "T-F11-03",
     "feature": "F11 编辑商品",
-    "title": "换分类、清空图片也能保存",
+    "title": "换分类、勾选“删除图片”也能保存",
     "type": "正常",
     "route": "R13 POST /items/:id/edit",
-    "precondition": "商品 1 已有图片",
+    "precondition": "商品 1 已有上传的图片",
     "steps": [
-      "A 提交分类 7、图片为空"
+      "A 提交分类 7，并勾选“删除图片，改用默认图”"
     ],
-    "expected": "302 /items/1；category_id=7，image_url NULL；详情显示分类“其他”和默认图",
+    "expected": "302 /items/1；category_id=7，image_url 为 NULL；原图片文件被删除；详情显示分类“其他”和默认图",
     "source": "需求 F11"
   },
   {
@@ -1968,7 +1972,7 @@
     "steps": [
       "A 提交标题“鼠”及其他修改后的字段"
     ],
-    "expected": "200，仍为编辑模式提交到 /items/4/edit；仅“标题需要 2–30 个字”一条提示；回填修改后的标题、价格40、成色1、图片、描述；数据库不变",
+    "expected": "200，仍为编辑模式提交到 /items/4/edit；仅“标题需要 2–30 个字”一条提示；回填修改后的标题、价格40、成色1、描述；数据库不变",
     "source": "R13 失败处理"
   },
   {
@@ -1979,9 +1983,10 @@
     "route": "R13 POST /items/:id/edit",
     "precondition": "商品 4（A，在售）",
     "steps": [
-      "逐项提交非法价格、分类、成色、图片、描述、标题"
+      "逐项提交非法价格、分类、成色、描述、标题",
+      "选择文本文件、超过 2MB 的图片提交"
     ],
-    "expected": "每次 200 并显示对应提示；数据库不变",
+    "expected": "每次 200 并显示对应提示（图片为“只能上传 JPG、PNG、GIF、WEBP 格式的图片”“图片不能超过 2MB”）；数据库不变",
     "source": "需求 F11（校验同 F5）"
   },
   {
@@ -2057,6 +2062,21 @@
     ],
     "expected": "游客 302 /login?next=%2Fitems%2F4%2Fedit 与 302 /login；管理员 403；不存在 404；商品 4 不变",
     "source": "需求 F11、审查 R-09"
+  },
+  {
+    "id": "T-F11-13",
+    "feature": "F11 编辑商品",
+    "title": "不选新图片保留原图；换新图片后旧图片文件被删除",
+    "type": "正常",
+    "route": "R12 GET /items/:id/edit、R13 POST /items/:id/edit",
+    "precondition": "商品 1（A，在售）已在 T-F11-02 上传图片",
+    "steps": [
+      "A 打开编辑页",
+      "不选图片直接保存",
+      "再选择另一张图片保存"
+    ],
+    "expected": "编辑页预览显示当前图片，并有“删除图片，改用默认图”选项；不选图片保存后 image_url 不变、原文件仍在；换图后 image_url 变为新的随机名，新文件存在，旧文件被删除",
+    "source": "需求 F11（V1.1 图片规则）"
   },
   {
     "id": "T-F12-01",
@@ -3569,9 +3589,9 @@
     "route": "R09 POST /items",
     "precondition": "A 已登录",
     "steps": [
-      "提交全部字段不合法的发布表单"
+      "提交全部字段不合法、并选择一个文本文件作为图片的发布表单"
     ],
-    "expected": "200，逐项显示标题、分类、价格、成色、图片链接、描述的中文提示；保留标题、价格、图片链接、描述；items 不新增",
+    "expected": "200，逐项显示标题、分类、价格、成色、图片格式、描述的中文提示；保留标题、价格、描述；items 不新增",
     "source": "需求 NF6、F5"
   },
   {

@@ -11,7 +11,6 @@ function itemForm(over) {
     categoryId: '3',
     price: '18.5',
     conditionLevel: '2',
-    imageUrl: '',
     description: '用了一个学期，桌腿稳固无晃动，东区宿舍楼下当面交易。'
   };
   Object.keys(over || {}).forEach(function (k) {
@@ -254,23 +253,52 @@ module.exports = {
     await rejectPublish('T-F5-10', '成色 5', { conditionLevel: '5' }, /field-error">请选择成色</);
     await rejectPublish('T-F5-10', '成色 abc', { conditionLevel: 'abc' }, /field-error">请选择成色</);
 
-    // T-F5-11 图片链接：http、https、255 字符可以；不填使用默认图
-    var url255 = 'https://example.com/' + repeat('a', 231) + '.jpg';
-    ctx.check('T-F5-11', 'http 链接原样入库', (await acceptPublish('T-F5-11', 'http 链接', { title: 'M4测试 图片http', imageUrl: 'http://img.example.com/a.jpg' })).split('\t')[7], 'http://img.example.com/a.jpg');
-    ctx.check('T-F5-11', 'https 链接原样入库', (await acceptPublish('T-F5-11', 'https 链接', { title: 'M4测试 图片https', imageUrl: 'https://img.example.com/b.png' })).split('\t')[7], 'https://img.example.com/b.png');
+    // T-F5-11 选择图片上传：JPG、PNG、GIF、WEBP 都可以，按内容判断格式、随机命名；不选图片使用默认图
+    async function acceptUpload(label, over, file) {
+      var n0 = await itemCount();
+      var res = await ctx.A.upload('/items', itemForm(over), file);
+      ctx.check('T-F5-11', label + '：跳到我的发布', res.line, '302 /items/my');
+      ctx.check('T-F5-11', label + '：items 表多一条记录', await itemCount(), n0 + 1);
+      await ctx.A.get('/items/my');
+      return (await lastItem()).split('\t')[7];
+    }
+    var imgUrl;
+    var exts = ['png', 'jpg', 'gif', 'webp'];
+    for (var e = 0; e < exts.length; e++) {
+      imgUrl = await acceptUpload('上传 ' + exts[e], { title: 'M4测试 图片' + exts[e] }, ctx.images[exts[e]]);
+      ctx.check('T-F5-11', exts[e] + '：image_url 为 /uploads/32 位随机名.' + exts[e], imgUrl, new RegExp('^/uploads/[a-f0-9]{32}\\.' + exts[e] + '$'));
+      ctx.check('T-F5-11', exts[e] + '：文件已保存到 public/uploads', ctx.uploadExists(imgUrl), true);
+    }
+    imgUrl = await acceptUpload('上传 png 用于展示', { title: 'M4测试 图片展示' }, ctx.images.png);
     id = (await lastItem()).split('\t')[0];
-    ctx.check('T-F5-11', '详情页显示该图片', (await ctx.guest.get('/items/' + id)).text, /src="https:\/\/img\.example\.com\/b\.png"/);
-    ctx.check('T-F5-11', '255 字符链接入库', (await acceptPublish('T-F5-11', '255 字符链接', { title: 'M4测试 图片255', imageUrl: url255 })).split('\t')[7].length, 255);
-    ctx.check('T-F5-11', '不填图片时 image_url 为 NULL', (await acceptPublish('T-F5-11', '不填图片', { title: 'M4测试 默认图', imageUrl: '' })).split('\t')[7], '');
+    ctx.check('T-F5-11', '详情页显示上传的图片', (await ctx.guest.get('/items/' + id)).text, new RegExp('src="' + imgUrl + '"'));
+    ctx.check('T-F5-11', '首页卡片显示上传的图片', (await ctx.guest.get('/')).text, new RegExp('src="' + imgUrl + '"'));
+    r = await ctx.guest.get(imgUrl);
+    ctx.check('T-F5-11', '图片地址可以访问（200）', r.status, 200);
+    ctx.check('T-F5-11', '按 image/png 返回', r.headers.get('content-type'), /^image\/png/);
+    ctx.check('T-F5-11', '带 X-Content-Type-Options: nosniff', r.headers.get('x-content-type-options'), 'nosniff');
+    imgUrl = await acceptUpload('文件名带路径', { title: 'M4测试 图片路径名' }, ctx.images.pathName);
+    ctx.check('T-F5-11', '不使用原文件名 ../../app.js.png，仍为随机名', imgUrl, /^\/uploads\/[a-f0-9]{32}\.png$/);
+    ctx.check('T-F5-11', '不选图片时 image_url 为 NULL', (await acceptPublish('T-F5-11', '不选图片', { title: 'M4测试 默认图' })).split('\t')[7], '');
     id = (await lastItem()).split('\t')[0];
     ctx.check('T-F5-11', '详情页显示默认图片', (await ctx.guest.get('/items/' + id)).text, /src="\/img\/default-item\.svg"/);
 
-    // T-F5-12 图片链接 javascript:、ftp、超过 255 字符被拒绝（审查 R-08）
-    var imgErr = /field-error">图片链接需以 http:\/\/ 或 https:\/\/ 开头/;
-    await rejectPublish('T-F5-12', 'javascript: 链接', { imageUrl: 'javascript:alert(1)' }, imgErr);
-    await rejectPublish('T-F5-12', 'ftp 链接', { imageUrl: 'ftp://img.example.com/a.jpg' }, imgErr);
-    await rejectPublish('T-F5-12', '256 字符链接', { imageUrl: 'https://example.com/' + repeat('a', 232) + '.jpg' }, imgErr);
-    await rejectPublish('T-F5-12', '没有协议头的链接', { imageUrl: 'img.example.com/a.jpg' }, imgErr);
+    // T-F5-12 不是图片、伪装成图片、超过 2MB 被拒绝：保留已填内容，不写库，不留下文件（审查 R-08）
+    async function rejectUpload(label, file, errRe) {
+      var n0 = await itemCount();
+      var f0 = ctx.uploads().length;
+      var res = await ctx.A.upload('/items', itemForm({ title: 'M4测试 坏图片' }), file);
+      ctx.check('T-F5-12', label + '：停留在发布页（200）', res.status, 200);
+      ctx.check('T-F5-12', label + '：显示对应的中文提示', res.text, errRe);
+      ctx.check('T-F5-12', label + '：只提示这一项', errorCount(res.text), 1);
+      ctx.check('T-F5-12', label + '：标题等内容保留', res.text, /name="title" value="M4测试 坏图片"/);
+      ctx.check('T-F5-12', label + '：items 表记录数不变', await itemCount(), n0);
+      ctx.check('T-F5-12', label + '：public/uploads 没有新文件', ctx.uploads().length, f0);
+    }
+    var typeErr = /field-error">只能上传 JPG、PNG、GIF、WEBP 格式的图片</;
+    await rejectUpload('SVG 脚本伪装成 PNG', ctx.images.fakeSvg, typeErr);
+    await rejectUpload('文本文件', ctx.images.text, typeErr);
+    await rejectUpload('超过 2MB', ctx.images.big, /field-error">图片不能超过 2MB</);
 
     // T-F5-13 描述边界：5 字、500 字可以发布
     ctx.check('T-F5-13', '5 字描述入库', (await acceptPublish('T-F5-13', '描述 5 字', { title: 'M4测试 描述5', description: '九成新可议' })).split('\t')[8], '九成新可议');
@@ -283,18 +311,19 @@ module.exports = {
 
     // T-F5-15 多项同时不合法：逐项提示，已填内容全部保留，不写库
     before = await itemCount();
-    r = await ctx.A.post('/items', {
-      title: '灯', categoryId: '5', price: '1.234', conditionLevel: '4',
-      imageUrl: 'javascript:alert(1)', description: '四个字的'
-    });
+    var files15 = ctx.uploads().length;
+    r = await ctx.A.upload('/items', {
+      title: '灯', categoryId: '5', price: '1.234', conditionLevel: '4', description: '四个字的'
+    }, ctx.images.png);
     ctx.check('T-F5-15', '停留在发布页（200）', r.status, 200);
     ctx.check('T-F5-15', '表单仍提交到 /items', r.text, /<form method="post" action="\/items"/);
-    ctx.check('T-F5-15', '标题、价格、图片、描述各一条提示', errorCount(r.text), 4);
+    ctx.check('T-F5-15', '标题、价格、描述各一条提示，另提示重新选择图片', errorCount(r.text), 4);
     ctx.check('T-F5-15', '标题保留“灯”', r.text, /name="title" value="灯"/);
     ctx.check('T-F5-15', '分类保留“运动户外”被选中', r.text, /<option value="5" selected>/);
     ctx.check('T-F5-15', '价格保留 1.234', r.text, /name="price" value="1\.234"/);
     ctx.check('T-F5-15', '成色保留“明显使用痕迹”', r.text, /value="4" checked/);
-    ctx.check('T-F5-15', '图片链接保留', r.text, /name="imageUrl" value="javascript:alert\(1\)"/);
+    ctx.check('T-F5-15', '提示重新选择图片（浏览器不保留已选文件）', r.text, /field-error">表单其他内容有误，请重新选择图片</);
+    ctx.check('T-F5-15', '已选的图片没有保存到 public/uploads', ctx.uploads().length, files15);
     ctx.check('T-F5-15', '描述保留', r.text, />四个字的<\/textarea>/);
     ctx.check('T-F5-15', 'items 表记录数不变', await itemCount(), before);
 
@@ -449,29 +478,48 @@ module.exports = {
 
     // T-F11-02 本人保存成功：跳详情页显示新内容；状态、浏览量、想要人数不变
     before = await ctx.q('SELECT i.status, i.views, (SELECT COUNT(*) FROM favorites f WHERE f.item_id = i.id) FROM items i WHERE i.id = 1');
-    r = await ctx.A.post('/items/1/edit', {
+    var edit1 = {
       title: '高数同济七版 上下册 送笔记', categoryId: '1', price: '19.9', conditionLevel: '4',
-      imageUrl: 'https://img.example.com/gaoshu.jpg', description: '上下册一起出，附送整理好的期末复习笔记。'
-    });
+      description: '上下册一起出，附送整理好的期末复习笔记。'
+    };
+    r = await ctx.A.upload('/items/1/edit', edit1, ctx.images.png);
     ctx.check('T-F11-02', '保存后跳到商品详情页', r.line, '302 /items/1');
-    ctx.check('T-F11-02', '数据库内容已更新', await ctx.q('SELECT title, category_id, price, condition_level, image_url, description FROM items WHERE id = 1'),
-      '高数同济七版 上下册 送笔记\t1\t19.90\t4\thttps://img.example.com/gaoshu.jpg\t上下册一起出，附送整理好的期末复习笔记。');
+    ctx.check('T-F11-02', '数据库内容已更新', await ctx.q('SELECT title, category_id, price, condition_level, description FROM items WHERE id = 1'),
+      '高数同济七版 上下册 送笔记\t1\t19.90\t4\t上下册一起出，附送整理好的期末复习笔记。');
+    var img1 = await ctx.q('SELECT image_url FROM items WHERE id = 1');
+    ctx.check('T-F11-02', '选择的图片已上传，image_url 为 /uploads/随机名.png', img1, /^\/uploads\/[a-f0-9]{32}\.png$/);
     ctx.check('T-F11-02', '状态、浏览量、想要人数不变', await ctx.q('SELECT i.status, i.views, (SELECT COUNT(*) FROM favorites f WHERE f.item_id = i.id) FROM items i WHERE i.id = 1'), before);
     H = (await ctx.A.get('/items/1')).text;
     ctx.check('T-F11-02', '详情页提示“修改已保存”', H, /flash-success">修改已保存</);
     ctx.check('T-F11-02', '详情页显示新标题', H, /高数同济七版 上下册 送笔记/);
     ctx.check('T-F11-02', '详情页显示新价格 ¥19.90', H, /¥19\.90/);
     ctx.check('T-F11-02', '详情页显示新成色“明显使用痕迹”', H, /明显使用痕迹/);
-    ctx.check('T-F11-02', '详情页显示新图片', H, /src="https:\/\/img\.example\.com\/gaoshu\.jpg"/);
+    ctx.check('T-F11-02', '详情页显示新图片', H, new RegExp('src="' + img1 + '"'));
     ctx.check('T-F11-02', '首页显示新标题', await homeHas('高数同济七版 上下册 送笔记'), true);
 
-    // T-F11-03 换分类、清空图片也能保存；清空图片后显示默认图
+    // T-F11-13 不选新图片保留原图；换一张新图片后旧图片文件被删除
+    H = (await ctx.A.get('/items/1/edit')).text;
+    ctx.check('T-F11-13', '编辑页预览显示当前图片', H, new RegExp('id="image-preview" src="' + img1 + '"'));
+    ctx.check('T-F11-13', '编辑页提供“删除图片，改用默认图”', H, /name="removeImage" value="1"/);
+    r = await ctx.A.post('/items/1/edit', edit1);
+    ctx.check('T-F11-13', '不选图片保存：跳到详情页', r.line, '302 /items/1');
+    ctx.check('T-F11-13', '不选图片保存：image_url 不变', await ctx.q('SELECT image_url FROM items WHERE id = 1'), img1);
+    ctx.check('T-F11-13', '不选图片保存：原图片文件仍在', ctx.uploadExists(img1), true);
+    r = await ctx.A.upload('/items/1/edit', edit1, ctx.images.png2);
+    var img2 = await ctx.q('SELECT image_url FROM items WHERE id = 1');
+    ctx.check('T-F11-13', '换新图片：跳到详情页', r.line, '302 /items/1');
+    ctx.check('T-F11-13', '换新图片：image_url 变为另一个随机名', img2 !== img1 && /^\/uploads\/[a-f0-9]{32}\.png$/.test(img2), true);
+    ctx.check('T-F11-13', '换新图片：新文件存在', ctx.uploadExists(img2), true);
+    ctx.check('T-F11-13', '换新图片：旧图片文件已删除', ctx.uploadExists(img1), false);
+
+    // T-F11-03 换分类、勾选“删除图片”也能保存；删除后显示默认图，图片文件被删除
     r = await ctx.A.post('/items/1/edit', {
       title: '高数同济七版 上下册 送笔记', categoryId: '7', price: '19.9', conditionLevel: '4',
-      imageUrl: '', description: '上下册一起出，附送整理好的期末复习笔记。'
+      removeImage: '1', description: '上下册一起出，附送整理好的期末复习笔记。'
     });
     ctx.check('T-F11-03', '保存后跳到详情页', r.line, '302 /items/1');
     ctx.check('T-F11-03', '分类改为 7、image_url 变为 NULL', await ctx.q('SELECT category_id, image_url FROM items WHERE id = 1'), '7\t');
+    ctx.check('T-F11-03', '原图片文件已删除', ctx.uploadExists(img2), false);
     H = (await ctx.A.get('/items/1')).text;
     ctx.check('T-F11-03', '详情页分类显示“其他”', H, /<dd>其他<\/dd>/);
     ctx.check('T-F11-03', '详情页显示默认图', H, /src="\/img\/default-item\.svg"/);
@@ -479,7 +527,7 @@ module.exports = {
     // T-F11-04 内容不变再次保存仍成功
     var same = {
       title: '高数同济七版 上下册 送笔记', categoryId: '7', price: '19.90', conditionLevel: '4',
-      imageUrl: '', description: '上下册一起出，附送整理好的期末复习笔记。'
+      description: '上下册一起出，附送整理好的期末复习笔记。'
     };
     r = await ctx.A.post('/items/1/edit', same);
     ctx.check('T-F11-04', '内容完全不变也跳到详情页', r.line, '302 /items/1');
@@ -492,7 +540,7 @@ module.exports = {
     ctx.check('T-F11-05', '已下架的机械键盘可以打开编辑页', r.status, 200);
     r = await ctx.W.post('/items/6/edit', {
       title: '二手机械键盘 青轴 送键帽', categoryId: '2', price: '55', conditionLevel: '3',
-      imageUrl: '', description: '青轴声音比较大，适合自己住的同学，送一套备用键帽。'
+      description: '青轴声音比较大，适合自己住的同学，送一套备用键帽。'
     });
     ctx.check('T-F11-05', '保存后跳到详情页', r.line, '302 /items/6');
     ctx.check('T-F11-05', '标题、价格已更新，状态仍为 3，浏览量不变', await ctx.q('SELECT title, price, status, views FROM items WHERE id = 6'),
@@ -504,7 +552,7 @@ module.exports = {
     before = await ctx.q('SELECT title, category_id, price, condition_level, image_url, description FROM items WHERE id = 4');
     r = await ctx.A.post('/items/4/edit', {
       title: '鼠', categoryId: '2', price: '40', conditionLevel: '1',
-      imageUrl: 'https://img.example.com/mouse.jpg', description: '改过的描述：静音鼠标，附带接收器。'
+      description: '改过的描述：静音鼠标，附带接收器。'
     });
     ctx.check('T-F11-06', '标题 1 字：停留在编辑页（200）', r.status, 200);
     ctx.check('T-F11-06', '仍是编辑模式，提交到 /items/4/edit', r.text, /<h1>编辑商品<\/h1>[\s\S]*action="\/items\/4\/edit"/);
@@ -513,14 +561,13 @@ module.exports = {
     ctx.check('T-F11-06', '保留修改后的标题“鼠”', r.text, /name="title" value="鼠"/);
     ctx.check('T-F11-06', '保留修改后的价格 40（不是原来的 45.00）', r.text, /name="price" value="40"/);
     ctx.check('T-F11-06', '保留修改后的成色“全新”', r.text, /value="1" checked/);
-    ctx.check('T-F11-06', '保留修改后的图片链接', r.text, /name="imageUrl" value="https:\/\/img\.example\.com\/mouse\.jpg"/);
     ctx.check('T-F11-06', '保留修改后的描述', r.text, />改过的描述：静音鼠标，附带接收器。<\/textarea>/);
     ctx.check('T-F11-06', '数据库内容不变', await ctx.q('SELECT title, category_id, price, condition_level, image_url, description FROM items WHERE id = 4'), before);
 
     // T-F11-07 编辑的校验与发布完全相同：价格、分类、成色、图片、描述逐项被拒绝
     var base4 = {
       title: '罗技 M330 静音鼠标', categoryId: '2', price: '45', conditionLevel: '2',
-      imageUrl: '', description: '宿舍夜里用很安静，电池续航好，附带接收器。'
+      description: '宿舍夜里用很安静，电池续航好，附带接收器。'
     };
     var editBad = [
       ['价格 100000', { price: '100000' }, /field-error">价格需为 0–99999\.99/],
@@ -529,7 +576,8 @@ module.exports = {
       ['分类不存在 999', { categoryId: '999' }, /field-error">请选择有效的分类</],
       ['分类停用 8', { categoryId: '8' }, /field-error">请选择有效的分类</],
       ['成色 5', { conditionLevel: '5' }, /field-error">请选择成色</],
-      ['图片 javascript:', { imageUrl: 'javascript:alert(1)' }, /field-error">图片链接需以 http:\/\/ 或 https:\/\/ 开头/],
+      ['图片不是图片格式（文本文件）', { __file: 'text' }, /field-error">只能上传 JPG、PNG、GIF、WEBP 格式的图片</],
+      ['图片超过 2MB', { __file: 'big' }, /field-error">图片不能超过 2MB</],
       ['描述 4 字', { description: '四个字的' }, /field-error">描述需要 5–500 个字</],
       ['标题 31 字', { title: repeat('标', 31) }, /field-error">标题需要 2–30 个字</]
     ];
@@ -537,7 +585,9 @@ module.exports = {
       var f = {};
       Object.keys(base4).forEach(function (k) { f[k] = base4[k]; });
       Object.keys(editBad[j][1]).forEach(function (k) { f[k] = editBad[j][1][k]; });
-      r = await ctx.A.post('/items/4/edit', f);
+      var file7 = f.__file ? ctx.images[f.__file] : null;
+      delete f.__file;
+      r = file7 ? await ctx.A.upload('/items/4/edit', f, file7) : await ctx.A.post('/items/4/edit', f);
       ctx.check('T-F11-07', editBad[j][0] + '：停留在编辑页（200）', r.status, 200);
       ctx.check('T-F11-07', editBad[j][0] + '：显示对应提示', r.text, editBad[j][2]);
     }
@@ -549,9 +599,9 @@ module.exports = {
     ctx.check('T-F11-08', '李同学打开小张学长鼠标的编辑页：403', r.status, 403);
     ctx.check('T-F11-08', '403 页提示只能编辑自己的商品', r.text, /只能编辑自己发布的商品/);
     ctx.check('T-F11-08', '403 页不出现编辑表单', /name="title"/.test(r.text), false);
-    r = await ctx.B.post('/items/4/edit', { title: '被别人改了', categoryId: '7', price: '1', conditionLevel: '4', imageUrl: '', description: '这是越权修改的描述' });
+    r = await ctx.B.post('/items/4/edit', { title: '被别人改了', categoryId: '7', price: '1', conditionLevel: '4', description: '这是越权修改的描述' });
     ctx.check('T-F11-08', '李同学直接提交编辑：403', r.status, 403);
-    r = await ctx.W.post('/items/4/edit', { title: '被别人改了', categoryId: '7', price: '1', conditionLevel: '4', imageUrl: '', description: '这是越权修改的描述' });
+    r = await ctx.W.post('/items/4/edit', { title: '被别人改了', categoryId: '7', price: '1', conditionLevel: '4', description: '这是越权修改的描述' });
     ctx.check('T-F11-08', '五五开直接提交编辑：403', r.status, 403);
     ctx.check('T-F11-08', '鼠标内容和状态都不变', await ctx.q('SELECT title, category_id, price, condition_level, image_url, description, status FROM items WHERE id = 4'), before);
 
@@ -560,7 +610,7 @@ module.exports = {
     r = await ctx.A.get('/items/10/edit');
     ctx.check('T-F11-09', '打开已售出帆布鞋的编辑页跳回我的发布', r.line, '302 /items/my');
     ctx.check('T-F11-09', '提示“已售出”的商品不能编辑', (await ctx.A.get('/items/my')).text, /flash-error">“已售出”的商品不能编辑</);
-    r = await ctx.A.post('/items/10/edit', { title: '白色帆布鞋 改价', categoryId: '4', price: '10', conditionLevel: '1', imageUrl: '', description: '直接提交编辑已售出商品' });
+    r = await ctx.A.post('/items/10/edit', { title: '白色帆布鞋 改价', categoryId: '4', price: '10', conditionLevel: '1', description: '直接提交编辑已售出商品' });
     ctx.check('T-F11-09', '直接提交编辑也跳回我的发布', r.line, '302 /items/my');
     ctx.check('T-F11-09', '提示“已售出”的商品不能编辑', (await ctx.A.get('/items/my')).text, /flash-error">“已售出”的商品不能编辑</);
     ctx.check('T-F11-09', '帆布鞋标题、价格、状态不变', await ctx.q('SELECT title, price, status FROM items WHERE id = 10'), before);
@@ -573,7 +623,7 @@ module.exports = {
     r = await ctx.W.get('/items/14/edit');
     ctx.check('T-F11-10', '打开违规下架防晒喷雾的编辑页跳回我的发布', r.line, '302 /items/my');
     ctx.check('T-F11-10', '提示“违规下架”的商品不能编辑', (await ctx.W.get('/items/my')).text, /flash-error">“违规下架”的商品不能编辑</);
-    r = await ctx.W.post('/items/14/edit', { title: '防晒喷雾 已整改', categoryId: '6', price: '15', conditionLevel: '2', imageUrl: '', description: '直接提交编辑违规下架商品' });
+    r = await ctx.W.post('/items/14/edit', { title: '防晒喷雾 已整改', categoryId: '6', price: '15', conditionLevel: '2', description: '直接提交编辑违规下架商品' });
     ctx.check('T-F11-10', '直接提交编辑也跳回我的发布', r.line, '302 /items/my');
     await ctx.W.get('/items/my');
     ctx.check('T-F11-10', '标题、价格、状态、下架原因不变', await ctx.q('SELECT title, price, status, takedown_reason FROM items WHERE id = 14'), before);
@@ -584,11 +634,11 @@ module.exports = {
     ctx.check('T-F11-11', '分类“美妆个护”停用后仍能打开洗面奶的编辑页', r.status, 200);
     ctx.check('T-F11-11', '分类下拉里没有停用的“美妆个护”', /<option value="6"/.test(r.text), false);
     ctx.check('T-F11-11', '分类下拉没有预选任何分类', /<option value="\d+" selected>/.test(r.text), false);
-    r = await ctx.A.post('/items/13/edit', { title: '未拆封洗面奶 两支', categoryId: '6', price: '30', conditionLevel: '1', imageUrl: '', description: '活动送的，没拆封，保质期到明年。' });
+    r = await ctx.A.post('/items/13/edit', { title: '未拆封洗面奶 两支', categoryId: '6', price: '30', conditionLevel: '1', description: '活动送的，没拆封，保质期到明年。' });
     ctx.check('T-F11-11', '仍提交原分类 6：停留在编辑页', r.status, 200);
     ctx.check('T-F11-11', '提示“请选择有效的分类”', r.text, /field-error">请选择有效的分类</);
     ctx.check('T-F11-11', '分类仍为 6', await ctx.q('SELECT category_id FROM items WHERE id = 13'), '6');
-    r = await ctx.A.post('/items/13/edit', { title: '未拆封洗面奶 两支', categoryId: '3', price: '30', conditionLevel: '1', imageUrl: '', description: '活动送的，没拆封，保质期到明年。' });
+    r = await ctx.A.post('/items/13/edit', { title: '未拆封洗面奶 两支', categoryId: '3', price: '30', conditionLevel: '1', description: '活动送的，没拆封，保质期到明年。' });
     ctx.check('T-F11-11', '改选“生活用品”后保存成功', r.line, '302 /items/13');
     ctx.check('T-F11-11', '分类变为 3，状态仍为 1', await ctx.q('SELECT category_id, status FROM items WHERE id = 13'), '3\t1');
     await ctx.A.get('/items/13');

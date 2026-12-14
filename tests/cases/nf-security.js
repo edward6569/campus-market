@@ -18,7 +18,6 @@ function itemForm(title, description) {
     categoryId: '1',
     price: '10',
     conditionLevel: '2',
-    imageUrl: '',
     description: description
   };
 }
@@ -545,7 +544,6 @@ module.exports = {
       categoryId: String(item1.category_id),
       price: String(item1.price),
       conditionLevel: String(item1.condition_level),
-      imageUrl: item1.image_url || '',
       description: item1.description
     });
     ctx.check('T-NF3-01', 'A 编辑自己的商品 1', r.line, '302 /items/1');
@@ -738,19 +736,18 @@ module.exports = {
 
     // T-NF6-03 异常：发布失败时逐项中文提示并保留已填内容
     before = await ctx.q('SELECT COUNT(*) FROM items');
-    r = await ctx.A.post('/items', {
-      title: 'x', categoryId: '', price: 'abc', conditionLevel: '', imageUrl: 'ftp://pic.example.com/a.jpg', description: '短'
-    });
+    r = await ctx.A.upload('/items', {
+      title: 'x', categoryId: '', price: 'abc', conditionLevel: '', description: '短'
+    }, ctx.images.text);
     ctx.check('T-NF6-03', '状态码', r.status, 200);
     ctx.check('T-NF6-03', '标题提示', r.text, /标题需要 2–30 个字/);
     ctx.check('T-NF6-03', '分类提示', r.text, /请选择分类/);
     ctx.check('T-NF6-03', '价格提示', r.text, /价格需为 0–99999.99 之间的数字，最多两位小数/);
     ctx.check('T-NF6-03', '成色提示', r.text, /请选择成色/);
-    ctx.check('T-NF6-03', '图片链接提示', r.text, /图片链接需以 http:\/\/ 或 https:\/\/ 开头/);
+    ctx.check('T-NF6-03', '图片格式提示', r.text, /只能上传 JPG、PNG、GIF、WEBP 格式的图片/);
     ctx.check('T-NF6-03', '描述提示', r.text, /描述需要 5–500 个字/);
     ctx.check('T-NF6-03', '保留标题', r.text, /name="title" value="x"/);
     ctx.check('T-NF6-03', '保留价格', r.text, /name="price" value="abc"/);
-    ctx.check('T-NF6-03', '保留图片链接', r.text, /value="ftp:\/\/pic.example.com\/a.jpg"/);
     ctx.check('T-NF6-03', '保留描述', r.text, /<textarea[^>]*>短<\/textarea>/);
     ctx.check('T-NF6-03', 'items 表没有新增', await ctx.q('SELECT COUNT(*) FROM items'), before);
 

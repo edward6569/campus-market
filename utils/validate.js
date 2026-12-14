@@ -25,10 +25,6 @@ function isPrice(text) {
   return /^\d{1,5}(\.\d{1,2})?$/.test(text);
 }
 
-function isImageUrl(text) {
-  return text.length <= 255 && /^https?:\/\/[^\s"'<>]+$/i.test(text);
-}
-
 // 路径参数里的 id：必须是正整数
 function toId(value) {
   if (typeof value !== 'string' || !/^[1-9]\d{0,9}$/.test(value)) {
@@ -58,7 +54,8 @@ function itemForm(body) {
     categoryId: str(body.categoryId),
     price: str(body.price),
     conditionLevel: str(body.conditionLevel),
-    imageUrl: str(body.imageUrl),
+    // 编辑时勾选“删除图片，改用默认图”
+    removeImage: str(body.removeImage) === '1',
     description: str(body.description)
   };
   var errors = {};
@@ -73,9 +70,6 @@ function itemForm(body) {
   }
   if (!CONSTANTS.CONDITIONS[form.conditionLevel]) {
     errors.conditionLevel = '请选择成色';
-  }
-  if (form.imageUrl && !isImageUrl(form.imageUrl)) {
-    errors.imageUrl = '图片链接需以 http:// 或 https:// 开头，且不超过 255 个字符';
   }
   if (!between(form.description, 5, 500)) {
     errors.description = '描述需要 5–500 个字';
@@ -93,7 +87,6 @@ module.exports = {
   between: between,
   isUsername: isUsername,
   isPrice: isPrice,
-  isImageUrl: isImageUrl,
   toId: toId,
   likeParam: likeParam,
   safeNext: safeNext,

@@ -196,7 +196,6 @@ module.exports = {
       categoryId: '1',
       price: '10',
       conditionLevel: '2',
-      imageUrl: '',
       description: '用于测试首页排序的新商品'
     });
     ctx.check('T-F1-18', '发布后跳到我的发布', r.line, '302 /items/my');

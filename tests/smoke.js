@@ -29,6 +29,16 @@ Client.prototype.req = async function (method, url, form) {
   return { status: r.status, location: r.headers.get('location') || '', text: text, line: r.status + ' ' + (r.headers.get('location') || '') };
 };
 Client.prototype.get = function (u) { return this.req('GET', u); };
+// 带文件的表单（发布、编辑时选择图片）
+Client.prototype.upload = async function (url, fields, file) {
+  var fd = new FormData();
+  Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
+  if (file) fd.append('image', new Blob([file.buf], { type: file.type }), file.name);
+  var r = await fetch(B + url, { method: 'POST', redirect: 'manual', headers: { cookie: this.cookie }, body: fd });
+  var text = await r.text();
+  return { status: r.status, location: r.headers.get('location') || '', text: text, line: r.status + ' ' + (r.headers.get('location') || '') };
+};
+var PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 Client.prototype.post = function (u, f) { return this.req('POST', u, f || {}); };
 Client.prototype.login = async function (u) { return this.post('/login', { username: u, password: '123456' }); };
 
@@ -102,7 +112,7 @@ async function q(sql, params) {
   check('NF4 未登录访问私信', (await guest.get('/chats')).line, /^302 \/login/);
 
   // ---------- F5 ----------
-  function item(o) { return Object.assign({ title: '冒烟测试商品', categoryId: '1', price: '9.5', conditionLevel: '2', imageUrl: '', description: '这是冒烟测试的描述' }, o); }
+  function item(o) { return Object.assign({ title: '冒烟测试商品', categoryId: '1', price: '9.5', conditionLevel: '2', description: '这是冒烟测试的描述' }, o); }
   r = await A.post('/items', item({ price: 'abc' }));
   check('F5 价格非法', r.text, /价格需为/);
   check('F5 失败保留内容', r.text, /value="冒烟测试商品"/);
@@ -112,10 +122,11 @@ async function q(sql, params) {
   check('F5 描述太短', (await A.post('/items', item({ description: '好' }))).text, /描述需要 5–500 个字/);
   check('F5 成色非法', (await A.post('/items', item({ conditionLevel: '9' }))).text, /请选择成色/);
   check('F5 停用分类不能选', (await A.post('/items', item({ categoryId: '8' }))).text, /请选择有效的分类/);
-  check('F5 javascript 链接被拒绝', (await A.post('/items', item({ imageUrl: 'javascript:alert(1)' }))).text, /图片链接需以/);
+  check('F5 伪装成图片的文件被拒绝', (await A.upload('/items', item({}), { buf: Buffer.from('<svg onload=alert(1)></svg>'), type: 'image/png', name: 'x.png' })).text, /只能上传 JPG、PNG、GIF、WEBP 格式的图片/);
   check('F5 未写库', await q("SELECT COUNT(*) FROM items WHERE title='冒烟测试商品'"), '0');
-  check('F5 发布成功跳我的发布', (await A.post('/items', item({}))).line, /^302 \/items\/my$/);
+  check('F5 发布成功跳我的发布', (await A.upload('/items', item({}), { buf: PNG, type: 'image/png', name: 'a.png' })).line, /^302 \/items\/my$/);
   var NEW = await q("SELECT id FROM items WHERE title='冒烟测试商品'");
+  check('F5 图片已上传', await q('SELECT image_url FROM items WHERE id=?', [NEW]), /^\/uploads\/[a-f0-9]{32}\.png$/);
   check('F5 新商品在售', await q('SELECT status FROM items WHERE id=?', [NEW]), '1');
   check('F5 首页可见', (await guest.get('/')).text, /冒烟测试商品/);
   check('F5 免费送价格 0', (await A.post('/items', item({ title: '冒烟免费商品', price: '0' }))).status, 302);

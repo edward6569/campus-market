@@ -45,6 +45,42 @@ Client.prototype.post = function (url, form) {
   return this.req('POST', url, form || {});
 };
 
+// 以 multipart/form-data 提交（带图片的发布、编辑表单）；file 为 { buf, type, name }，不传则不带文件
+Client.prototype.upload = async function (url, fields, file) {
+  var fd = new FormData();
+  Object.keys(fields || {}).forEach(function (k) {
+    fd.append(k, fields[k]);
+  });
+  if (file) {
+    fd.append('image', new Blob([file.buf], { type: file.type }), file.name);
+  }
+  var opts = { method: 'POST', redirect: 'manual', headers: {}, body: fd };
+  if (this.cookie) {
+    opts.headers.cookie = this.cookie;
+  }
+  var r = await fetch(BASE + url, opts);
+  var text = await r.text();
+  var location = r.headers.get('location') || '';
+  return { status: r.status, location: location, text: text, line: r.status + ' ' + location, headers: r.headers };
+};
+
+// 测试用图片：真实的最小图片文件，以及伪装成图片的其他内容
+var PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+var IMAGES = {
+  png: { buf: PNG, type: 'image/png', name: 'desk.png' },
+  png2: { buf: Buffer.concat([PNG, Buffer.from('second')]), type: 'image/png', name: 'desk2.png' },
+  jpg: { buf: Buffer.from('ffd8ffe000104a46494600010100000100010000ffd9', 'hex'), type: 'image/jpeg', name: 'book.jpg' },
+  gif: { buf: Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64'), type: 'image/gif', name: 'a.gif' },
+  webp: { buf: Buffer.from('524946461a000000574542505650384c0d0000002f0000001007101111888808', 'hex'), type: 'image/webp', name: 'a.webp' },
+  // 扩展名和类型都写 png，内容其实是 SVG 脚本
+  fakeSvg: { buf: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>'), type: 'image/png', name: 'evil.png' },
+  text: { buf: Buffer.from('这不是图片，只是一段文字内容。'), type: 'text/plain', name: 'note.txt' },
+  // 合法 PNG 开头，总大小超过 2MB
+  big: { buf: Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)]), type: 'image/png', name: 'big.png' },
+  // 文件名带路径，服务器不能使用原文件名
+  pathName: { buf: PNG, type: 'image/png', name: '../../app.js.png' }
+};
+
 Client.prototype.login = function (username, password) {
   return this.post('/login', { username: username, password: password || '123456' });
 };
@@ -102,6 +138,17 @@ async function createContext(results) {
     return ok;
   };
 
+  ctx.images = IMAGES;
+
+  // public/uploads 中已上传的图片文件
+  ctx.uploads = function () {
+    var dir = path.join(ROOT, 'public', 'uploads');
+    return require('fs').readdirSync(dir).filter(function (n) { return n !== '.gitkeep'; });
+  };
+  ctx.uploadExists = function (url) {
+    return !!url && require('fs').existsSync(path.join(ROOT, 'public', url));
+  };
+
   ctx.newClient = function (name) {
     return new Client(name);
   };
@@ -137,5 +184,6 @@ module.exports = {
   BASE: BASE,
   ROOT: ROOT,
   Client: Client,
+  IMAGES: IMAGES,
   createContext: createContext
 };

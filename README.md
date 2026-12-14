@@ -9,7 +9,7 @@
 | M1 | [需求分析文档](M1-需求分析文档.md) | V1.0 定稿，客户已确认 |
 | M2 | [概要设计文档](M2-概要设计文档.md)、[建库脚本](sql/schema.sql) | V1.0，schema.sql 已在 MySQL 8.4 上执行通过 |
 | M3 | 源码、[演示数据](sql/seed.sql)、[冒烟测试](tests/smoke.js)、[代码审查记录](M3-代码审查记录.md)、[AI 使用说明](M3-AI使用说明.md) | 源码完成，冒烟测试 175 项全部通过；审查记录待组员 D 人工复核签字，AI 使用说明待各组员补充个人部分 |
-| M4 | [测试用例表](M4-测试用例表.md)、[测试执行记录](M4-测试执行记录.md)、[测试脚本](tests/cases/) | 305 条用例；首轮发现 3 个缺陷，修复后复测全部通过；待组员 D 复核签字 |
+| M4 | [测试用例表](M4-测试用例表.md)、[测试执行记录](M4-测试执行记录.md)、[测试脚本](tests/cases/) | 306 条用例；首轮发现 3 个缺陷，修复后复测全部通过；图片改为选择上传后第 3 轮全部通过；待组员 D 复核签字 |
 | M5 | 答辩 PPT | 未开始 |
 
 ## 环境准备
@@ -58,7 +58,7 @@ npm start
 npm run test:smoke
 ```
 
-脚本按 F1–F16 和各条非功能需求逐项检查（175 项），会修改数据库，测完执行一次 `npm run initdb` 恢复演示数据。
+脚本按 F1–F16 和各条非功能需求逐项检查（176 项），会修改数据库，测完执行一次 `npm run initdb` 恢复演示数据。
 
 ## M4 测试用例
 
@@ -68,7 +68,7 @@ npm run test:smoke
 npm run test:cases
 ```
 
-执行 `tests/cases/` 下全部 305 条用例（每组执行前自动重置数据库，执行完再重置一次）；`npm run test:cases f08` 只执行文件名包含 `f08` 的组。结果写入 `tests/results/latest.json`，再执行 `node scripts/gen-m4-doc.js` 重新生成 [M4-测试用例表.md](M4-测试用例表.md)。
+执行 `tests/cases/` 下全部 306 条用例（每组执行前自动重置数据库，执行完再重置一次）；`npm run test:cases f08` 只执行文件名包含 `f08` 的组。结果写入 `tests/results/latest.json`，再执行 `node scripts/gen-m4-doc.js` 重新生成 [M4-测试用例表.md](M4-测试用例表.md)。
 
 ## 目录结构
 
@@ -79,9 +79,9 @@ middlewares/      loadUser（每次请求核对封禁）、requireLogin、requir
 routes/           路径 → 控制器（/items/publish、/items/my 写在 /items/:id 之前）
 controllers/      取参数、校验、核对归属、渲染页面或跳转
 models/           SQL，全部使用 ? 占位符
-utils/            表单校验、常量、模板格式化函数
+utils/            表单校验、常量、模板格式化函数、图片上传（upload.js）
 views/            EJS 模板（admin/ 为管理后台）
-public/           响应式样式、默认商品图
+public/           响应式样式、默认商品图；uploads/ 存放上传的商品图片（不提交，initdb 时清空）
 sql/              schema.sql 建库、seed.sql 演示数据
 scripts/initdb.js npm run initdb
 scripts/gen-m4-doc.js 由用例说明和执行结果生成 M4 用例表

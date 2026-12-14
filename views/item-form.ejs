@@ -2,7 +2,7 @@
 
 <div class="form-page">
   <h1><%= item ? '编辑商品' : '发布闲置' %></h1>
-  <form method="post" action="<%= item ? '/items/' + item.id + '/edit' : '/items' %>" class="form" novalidate>
+  <form method="post" action="<%= item ? '/items/' + item.id + '/edit' : '/items' %>" class="form" enctype="multipart/form-data" novalidate>
     <label>标题
       <input type="text" name="title" value="<%= form.title || '' %>" maxlength="30" placeholder="2–30 个字，比如：九成新高等数学上册">
       <% if (errors.title) { %><span class="field-error"><%= errors.title %></span><% } %>
@@ -36,15 +36,29 @@
       <% if (errors.conditionLevel) { %><span class="field-error"><%= errors.conditionLevel %></span><% } %>
     </fieldset>
 
-    <label>图片链接（选填）
-      <input type="url" name="imageUrl" value="<%= form.imageUrl || '' %>" maxlength="255" placeholder="https://...，不填则使用默认图片">
-      <% if (errors.imageUrl) { %><span class="field-error"><%= errors.imageUrl %></span><% } %>
-    </label>
-
     <label>描述
       <textarea name="description" rows="5" maxlength="500" placeholder="5–500 个字：入手渠道、使用情况、交易地点等"><%= form.description || '' %></textarea>
       <% if (errors.description) { %><span class="field-error"><%= errors.description %></span><% } %>
     </label>
+
+    <%# 图片放在表单最后：图片过大时服务器停止读取，前面的文字内容仍能完整保留 %>
+    <div class="image-field">
+      <span class="field-label">图片（选填）</span>
+      <div class="image-picker">
+        <img id="image-preview" src="<%= imageSrc(item && item.image_url) %>" alt="图片预览" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+        <div class="image-picker-body">
+          <label class="btn image-choose">选择图片
+            <input type="file" name="image" id="image-input" accept="image/jpeg,image/png,image/gif,image/webp">
+          </label>
+          <span class="hint" id="image-name"><%= item && item.image_url ? '当前图片，不选则保留' : '不选则使用默认图片' %></span>
+          <span class="hint">支持 JPG、PNG、GIF、WEBP，不超过 2MB</span>
+          <% if (item && item.image_url) { %>
+            <label class="radio"><input type="checkbox" name="removeImage" value="1" id="image-remove" <%= form.removeImage ? 'checked' : '' %>> 删除图片，改用默认图</label>
+          <% } %>
+        </div>
+      </div>
+      <% if (errors.image) { %><span class="field-error"><%= errors.image %></span><% } %>
+    </div>
 
     <div class="form-actions">
       <button type="submit" class="btn btn-primary"><%= item ? '保存修改' : '发布' %></button>
@@ -52,5 +66,35 @@
     </div>
   </form>
 </div>
+
+<script>
+  // 选择图片后立即预览，并提前提示格式和大小（服务器仍会再校验一次）
+  (function () {
+    var input = document.getElementById('image-input');
+    var preview = document.getElementById('image-preview');
+    var nameText = document.getElementById('image-name');
+    var remove = document.getElementById('image-remove');
+    var original = preview.src;
+    input.addEventListener('change', function () {
+      var file = input.files[0];
+      if (!file) {
+        preview.src = original;
+        nameText.textContent = '未选择图片';
+        return;
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        alert('图片不能超过 2MB');
+        input.value = '';
+        preview.src = original;
+        return;
+      }
+      preview.src = URL.createObjectURL(file);
+      nameText.textContent = file.name;
+      if (remove) {
+        remove.checked = false;
+      }
+    });
+  })();
+</script>
 
 <%- include('partials/footer') %>

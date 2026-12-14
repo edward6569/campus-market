@@ -1,4 +1,5 @@
-// npm run initdb：依次执行 sql/schema.sql 和 sql/seed.sql，重建数据库并写入演示数据
+// npm run initdb：依次执行 sql/schema.sql 和 sql/seed.sql，重建数据库并写入演示数据；
+// 同时清空 public/uploads/ 中上传的图片（它们只属于被重建掉的商品）
 require('dotenv').config({ quiet: true });
 
 var fs = require('fs');
@@ -16,9 +17,22 @@ var conn = mysql.createConnection({
   multipleStatements: true
 });
 
+function clearUploads() {
+  var dir = path.join(__dirname, '..', 'public', 'uploads');
+  if (!fs.existsSync(dir)) {
+    return;
+  }
+  fs.readdirSync(dir).forEach(function (name) {
+    if (name !== '.gitkeep') {
+      fs.unlinkSync(path.join(dir, name));
+    }
+  });
+}
+
 function runNext(index) {
   if (index >= files.length) {
-    console.log('数据库初始化完成：campus_market');
+    clearUploads();
+    console.log('数据库初始化完成：campus_market（已清空上传的图片）');
     return conn.end();
   }
   var file = path.join(__dirname, '..', 'sql', files[index]);
