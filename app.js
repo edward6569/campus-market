@@ -60,6 +60,7 @@ app.use(function (err, req, res, next) {
   res.locals.currentUser = res.locals.currentUser || null;
   res.locals.unreadCount = res.locals.unreadCount || 0;
   res.locals.currentPath = res.locals.currentPath || '';
+  res.locals.pendingReports = res.locals.pendingReports || 0;
   if (err instanceof URIError || err.status === 400 || err.status === 404) {
     return res.status(404).render('404');
   }

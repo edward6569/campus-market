@@ -256,3 +256,18 @@ img.avatar-small { display: inline-block; }
 .pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 20px 0; }
 .btn.disabled { opacity: .4; pointer-events: none; }
 .row-item.row-disabled { opacity: .7; }
+
+/* 举报（F22）与管理员删除留言（F23） */
+.report-box { margin-top: 10px; font-size: 14px; }
+.report-box summary { cursor: pointer; color: var(--muted); display: inline-block; }
+.report-box[open] summary { color: var(--ink); }
+.report-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.report-form select, .report-form input[type=text] { flex: 1 1 160px; width: auto; }
+.message-list .report-box { margin-top: 4px; font-size: 13px; }
+.message-admin { margin-top: 6px; }
+.admin-nav .badge { vertical-align: 1px; }
+.report-table td:nth-child(1), .report-table td:nth-child(2) { white-space: nowrap; }
+.report-table td:last-child { width: 320px; }
+.report-table .reason-form { flex-wrap: nowrap; margin-bottom: 6px; }
+.report-table .reason-form input[type=text] { flex: 1 1 auto; min-width: 0; }
+.report-table .reason-form .btn { white-space: nowrap; }

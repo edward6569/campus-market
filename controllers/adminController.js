@@ -1,10 +1,12 @@
-// 管理后台：F13 分类管理、F14 用户管理、F15 违规下架、F16 封禁用户
+// 管理后台：F13 分类管理、F14 用户管理、F15 违规下架、F16 封禁用户、F17 学生名单、F19 操作记录、F22 举报处理、F23 删除留言
 var db = require('../config/db');
 var categoryModel = require('../models/categoryModel');
 var userModel = require('../models/userModel');
 var itemModel = require('../models/itemModel');
 var adminLogModel = require('../models/adminLogModel');
 var studentModel = require('../models/studentModel');
+var messageModel = require('../models/messageModel');
+var reportModel = require('../models/reportModel');
 var roster = require('../utils/roster');
 var validate = require('../utils/validate');
 var CONSTANTS = require('../utils/constants');
@@ -473,7 +475,187 @@ function restore(req, res, next) {
   });
 }
 
+// ---------- F23 管理员删除留言 ----------
+
+// 删除留言并写操作记录，同时把针对这条留言的待处理举报标记为已处理；callback(err, 是否删除)
+function removeMessage(adminId, message, reason, callback) {
+  db.withTransaction(function (conn, done) {
+    messageModel.removeByAdmin(conn, message.id, function (err, deleted) {
+      if (err || !deleted) {
+        return done(err, 0);
+      }
+      adminLogModel.create(conn, {
+        adminId: adminId, action: 'delete_message', targetType: 'message', targetId: message.id,
+        reason: (reason + '｜留言：' + message.content).slice(0, 100)
+      }, function (err) {
+        if (err) {
+          return done(err);
+        }
+        reportModel.resolveTarget(conn, 'message', message.id, adminId, reason, function (err) {
+          done(err, 1);
+        });
+      });
+    });
+  }, callback);
+}
+
+function deleteMessage(req, res, next) {
+  var id = validate.toId(req.params.id);
+  messageModel.findById(id, function (err, message) {
+    if (err) {
+      return next(err);
+    }
+    if (!message) {
+      return res.status(404).render('404');
+    }
+    var back = '/items/' + message.item_id + '#messages';
+    var reason = readReason(req);
+    if (!reason) {
+      req.flash('error', '删除原因需要 2–100 个字');
+      return res.redirect(back);
+    }
+    removeMessage(req.user.id, message, reason, function (err, deleted) {
+      if (err) {
+        return next(err);
+      }
+      req.flash(deleted ? 'success' : 'error', deleted ? '已删除该留言' : '留言已经不存在');
+      res.redirect(back);
+    });
+  });
+}
+
+// ---------- F22 举报处理 ----------
+
+function reports(req, res, next) {
+  var status = ['0', '1', '2'].indexOf(validate.str(req.query.status)) === -1 ? 0 : Number(req.query.status);
+  reportModel.stats(function (err, counts) {
+    if (err) {
+      return next(err);
+    }
+    reportModel.list(status, function (err, list) {
+      if (err) {
+        return next(err);
+      }
+      res.render('admin/reports', { title: '举报处理', reports: list, status: status, counts: counts, limit: reportModel.LIST_LIMIT });
+    });
+  });
+}
+
+// 处理举报：商品 → 违规下架；留言 → 删除。对象已经不在（已下架、已删除）时只标记为已处理
+function handleReport(req, res, next) {
+  var id = validate.toId(req.params.id);
+  var back = '/admin/reports';
+  reportModel.findById(id, function (err, report) {
+    if (err) {
+      return next(err);
+    }
+    if (!report) {
+      return res.status(404).render('404');
+    }
+    if (report.status !== 0) {
+      req.flash('error', '这条举报已经处理过了');
+      return res.redirect(back);
+    }
+    var reason = readReason(req);
+    if (!reason) {
+      req.flash('error', '处理说明需要 2–100 个字');
+      return res.redirect(back);
+    }
+    function finish(err, text) {
+      if (err) {
+        return next(err);
+      }
+      req.flash('success', text);
+      res.redirect(back);
+    }
+    function onlyResolve(text) {
+      db.withTransaction(function (conn, done) {
+        reportModel.resolveTarget(conn, report.target_type, report.target_id, req.user.id, reason, done);
+      }, function (err) {
+        finish(err, text);
+      });
+    }
+    if (report.target_type === 'message') {
+      return messageModel.findById(report.target_id, function (err, message) {
+        if (err) {
+          return next(err);
+        }
+        if (!message) {
+          return onlyResolve('留言已经被删除，举报已标记为已处理');
+        }
+        removeMessage(req.user.id, message, reason, function (err) {
+          finish(err, '已删除被举报的留言，相关举报已处理');
+        });
+      });
+    }
+    itemModel.findById(report.target_id, function (err, item) {
+      if (err) {
+        return next(err);
+      }
+      if (!item || (item.status !== CONSTANTS.ITEM_STATUS.ON_SALE && item.status !== CONSTANTS.ITEM_STATUS.OFF_SHELF)) {
+        return onlyResolve('商品当前为“' + (item ? CONSTANTS.STATUS_TEXT[item.status] : '不存在') + '”，举报已标记为已处理');
+      }
+      db.withTransaction(function (conn, done) {
+        itemModel.takedown(conn, item.id, reason, function (err, affected) {
+          if (err || !affected) {
+            return done(err);
+          }
+          adminLogModel.create(conn, {
+            adminId: req.user.id, action: 'takedown', targetType: 'item', targetId: item.id, reason: reason
+          }, function (err) {
+            if (err) {
+              return done(err);
+            }
+            reportModel.resolveTarget(conn, 'item', item.id, req.user.id, reason, done);
+          });
+        });
+      }, function (err) {
+        finish(err, '已违规下架“' + item.title + '”，相关举报已处理');
+      });
+    });
+  });
+}
+
+function dismissReport(req, res, next) {
+  var id = validate.toId(req.params.id);
+  var note = validate.str(req.body.note) || '经核实未发现违规';
+  if (note.length > 100) {
+    req.flash('error', '驳回理由不能超过 100 字');
+    return res.redirect('/admin/reports');
+  }
+  reportModel.findById(id, function (err, report) {
+    if (err) {
+      return next(err);
+    }
+    if (!report) {
+      return res.status(404).render('404');
+    }
+    db.withTransaction(function (conn, done) {
+      reportModel.dismiss(conn, report.id, req.user.id, note, function (err, changed) {
+        if (err || !changed) {
+          return done(err, 0);
+        }
+        adminLogModel.create(conn, {
+          adminId: req.user.id, action: 'dismiss_report', targetType: 'report', targetId: report.id, reason: note
+        }, function (err) {
+          done(err, 1);
+        });
+      });
+    }, function (err, changed) {
+      if (err) {
+        return next(err);
+      }
+      req.flash(changed ? 'success' : 'error', changed ? '已驳回这条举报' : '这条举报已经处理过了');
+      res.redirect('/admin/reports');
+    });
+  });
+}
+
 module.exports = {
+  deleteMessage: deleteMessage,
+  reports: reports,
+  handleReport: handleReport,
+  dismissReport: dismissReport,
   students: students,
   importStudents: importStudents,
   deleteStudent: deleteStudent,

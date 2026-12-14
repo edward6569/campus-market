@@ -74,3 +74,8 @@ INSERT INTO private_messages (conversation_id, sender_id, content, created_at) V
 INSERT INTO admin_logs (admin_id, action, target_type, target_id, reason, created_at) VALUES
   (1, 'takedown', 'item', 14, '商品描述与实物不符，多名同学反馈', NOW() - INTERVAL 4 DAY),
   (1, 'ban',      'user', 5,  '发布违规商品，多次提醒仍未整改', NOW() - INTERVAL 2 DAY);
+
+-- 举报（F22）：一条待处理（演示后台处理），一条已处理（对应商品 14 的违规下架）
+INSERT INTO reports (reporter_id, target_type, target_id, item_id, target_text, reason, detail, status, handled_by, handled_at, handle_note, created_at) VALUES
+  (3, 'item', 7, 7, '宿舍小台灯 USB 充电', '虚假信息', '图片像是网上找的，问卖家要实拍图没有回复', 0, NULL, NULL, NULL, NOW() - INTERVAL 3 HOUR),
+  (3, 'item', 14, 14, '防晒喷雾 用过一次', '虚假信息', '描述说用过一次，实际剩一半', 1, 1, NOW() - INTERVAL 4 DAY, '商品描述与实物不符，多名同学反馈', NOW() - INTERVAL 5 DAY);

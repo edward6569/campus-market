@@ -41,7 +41,15 @@ function removeOwn(id, userId, callback) {
   );
 }
 
+// F23 管理员删除任意留言；在事务连接 conn 上执行
+function removeByAdmin(conn, id, callback) {
+  conn.query('DELETE FROM messages WHERE id = ?', [id], function (err, result) {
+    callback(err, result ? result.affectedRows : 0);
+  });
+}
+
 module.exports = {
+  removeByAdmin: removeByAdmin,
   listByItem: listByItem,
   create: create,
   findById: findById,

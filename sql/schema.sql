@@ -130,8 +130,8 @@ CREATE TABLE private_messages (
 CREATE TABLE admin_logs (
   id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   admin_id     INT UNSIGNED NOT NULL COMMENT '操作的管理员',
-  action       VARCHAR(20)  NOT NULL COMMENT 'takedown、restore、ban、unban、import、delete_student',
-  target_type  VARCHAR(10)  NOT NULL COMMENT 'item、user 或 student（导入名单时 target_id 为 0）',
+  action       VARCHAR(20)  NOT NULL COMMENT 'takedown、restore、ban、unban、import、delete_student、delete_message、dismiss_report',
+  target_type  VARCHAR(10)  NOT NULL COMMENT 'item、user、student（target_id 为 0）、message 或 report',
   target_id    INT UNSIGNED NOT NULL COMMENT '商品 id 或用户 id；导入名单为 0',
   reason       VARCHAR(100) NULL     COMMENT '下架或封禁原因；导入名单时为文件名与人数',
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -149,3 +149,27 @@ INSERT INTO categories (name, sort_order) VALUES
   ('运动户外', 50),
   ('美妆个护', 60),
   ('其他', 999);
+
+-- 举报（F22）：用户举报商品或留言；同一个人对同一个对象只能举报一次
+CREATE TABLE reports (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  reporter_id  INT UNSIGNED NOT NULL COMMENT '举报人',
+  target_type  VARCHAR(10)  NOT NULL COMMENT 'item 或 message',
+  target_id    INT UNSIGNED NOT NULL COMMENT '商品 id 或留言 id（留言删除后仍保留举报记录，所以不设外键）',
+  item_id      INT UNSIGNED NOT NULL COMMENT '所属商品，用于链接',
+  target_text  VARCHAR(200) NOT NULL COMMENT '举报时的商品标题或留言内容（留言被删除后仍可查看）',
+  reason       VARCHAR(10)  NOT NULL COMMENT '违禁物品、虚假信息、骚扰辱骂、广告引流、其他',
+  detail       VARCHAR(200) NULL     COMMENT '补充说明',
+  status       TINYINT      NOT NULL DEFAULT 0 COMMENT '0 待处理，1 已处理，2 已驳回',
+  handled_by   INT UNSIGNED NULL     COMMENT '处理的管理员',
+  handled_at   DATETIME     NULL,
+  handle_note  VARCHAR(100) NULL     COMMENT '处理说明或驳回理由',
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_reports_once (reporter_id, target_type, target_id),
+  KEY idx_reports_status (status, created_at),
+  KEY idx_reports_target (target_type, target_id),
+  CONSTRAINT fk_reports_reporter FOREIGN KEY (reporter_id) REFERENCES users (id),
+  CONSTRAINT fk_reports_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
+  CONSTRAINT fk_reports_admin FOREIGN KEY (handled_by) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='举报';

@@ -2,6 +2,7 @@
   <a href="/admin/categories" class="<%= active === 'categories' ? 'active' : '' %>">分类管理</a>
   <a href="/admin/users" class="<%= active === 'users' ? 'active' : '' %>">用户管理</a>
   <a href="/admin/students" class="<%= active === 'students' ? 'active' : '' %>">学生名单</a>
+  <a href="/admin/reports" class="<%= active === 'reports' ? 'active' : '' %>">举报处理<% if (typeof pendingReports === 'number' && pendingReports > 0) { %><span class="badge"><%= pendingReports %></span><% } %></a>
   <a href="/admin/items" class="<%= active === 'items' ? 'active' : '' %>">违规商品</a>
   <a href="/admin/logs" class="<%= active === 'logs' ? 'active' : '' %>">操作记录</a>
   <a href="/password" class="<%= active === 'password' ? 'active' : '' %>">修改密码</a>

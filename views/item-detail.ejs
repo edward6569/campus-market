@@ -67,6 +67,9 @@
         </form>
       <% } %>
     </div>
+    <% if (currentUser && !isAdmin && !isOwner) { %>
+      <%- include('partials/report-form', { action: '/items/' + item.id + '/report', label: '举报这件商品' }) %>
+    <% } %>
   </div>
 </div>
 
@@ -94,6 +97,14 @@
           <% } %>
         </div>
         <div class="message-body"><%= m.content %></div>
+        <% if (isAdmin) { %>
+          <form method="post" action="/admin/messages/<%= m.id %>/delete" class="reason-form message-admin">
+            <input type="text" name="reason" placeholder="删除原因（2–100 字）" maxlength="100" required>
+            <button type="submit" class="btn btn-small btn-danger">删除留言</button>
+          </form>
+        <% } else if (currentUser && currentUser.id !== m.user_id) { %>
+          <%- include('partials/report-form', { action: '/messages/' + m.id + '/report', label: '举报' }) %>
+        <% } %>
       </li>
     <% }); %>
   </ul>

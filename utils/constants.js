@@ -30,7 +30,18 @@ var USER_STATUS = {
   NORMAL: 1
 };
 
+// F22 举报原因（固定选项）
+var REPORT_REASONS = ['违禁物品', '虚假信息', '骚扰辱骂', '广告引流', '其他'];
+
+var REPORT_STATUS_TEXT = {
+  0: '待处理',
+  1: '已处理',
+  2: '已驳回'
+};
+
 module.exports = {
+  REPORT_REASONS: REPORT_REASONS,
+  REPORT_STATUS_TEXT: REPORT_STATUS_TEXT,
   ITEM_STATUS: ITEM_STATUS,
   STATUS_TEXT: STATUS_TEXT,
   CONDITIONS: CONDITIONS,

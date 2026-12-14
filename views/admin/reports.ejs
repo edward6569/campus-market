@@ -1,0 +1,55 @@
+<%- include('../partials/header') %>
+<%- include('../partials/admin-nav', { active: 'reports' }) %>
+
+<h1>举报处理</h1>
+<p class="muted">处理商品举报会违规下架该商品，处理留言举报会删除该留言；针对同一对象的其他待处理举报会一起标记为已处理。所有处理都写入操作记录。</p>
+
+<div class="categories">
+  <% [0, 1, 2].forEach(function (s) { %>
+    <a href="/admin/reports<%= s ? '?status=' + s : '' %>" class="chip <%= status === s ? 'active' : '' %>"><%= REPORT_STATUS_TEXT[s] %>（<%= counts[s] %>）</a>
+  <% }); %>
+</div>
+
+<% if (reports.length === 0) { %>
+  <div class="empty"><%= status === 0 ? '目前没有待处理的举报' : '没有相关举报' %></div>
+<% } else { %>
+  <table class="table report-table">
+    <thead><tr><th>举报时间</th><th>举报人</th><th>对象</th><th>原因</th><th><%= status === 0 ? '处理' : '处理结果' %></th></tr></thead>
+    <tbody>
+      <% reports.forEach(function (r) { %>
+        <tr>
+          <td><%= timeText(r.created_at) %></td>
+          <td><a href="/admin/users/<%= r.reporter_id %>"><%= r.reporter_name %></a></td>
+          <td>
+            <% if (r.target_type === 'item') { %>
+              商品：<a href="/items/<%= r.item_id %>"><%= r.item_title || r.target_text %></a>
+              <% if (r.item_status) { %><span class="status-pill status-<%= r.item_status %>"><%= statusText(r.item_status) %></span><% } %>
+            <% } else { %>
+              留言：“<%= r.target_text %>”<% if (!r.message_id) { %><span class="muted">（已删除）</span><% } %>
+              <div class="muted">所在商品：<a href="/items/<%= r.item_id %>#messages"><%= r.item_title %></a></div>
+            <% } %>
+          </td>
+          <td><%= r.reason %><% if (r.detail) { %><div class="muted"><%= r.detail %></div><% } %></td>
+          <td>
+            <% if (r.status === 0) { %>
+              <form method="post" action="/admin/reports/<%= r.id %>/handle" class="reason-form">
+                <input type="text" name="reason" maxlength="100" required placeholder="<%= r.target_type === 'item' ? '下架原因' : '删除原因' %>（2–100 字）">
+                <button type="submit" class="btn btn-small btn-danger"><%= r.target_type === 'item' ? '违规下架' : '删除留言' %></button>
+              </form>
+              <form method="post" action="/admin/reports/<%= r.id %>/dismiss" class="reason-form">
+                <input type="text" name="note" maxlength="100" placeholder="驳回理由（选填）">
+                <button type="submit" class="btn btn-small">驳回</button>
+              </form>
+            <% } else { %>
+              <%= REPORT_STATUS_TEXT[r.status] %> · <%= r.handler_name %> · <%= timeText(r.handled_at) %>
+              <div class="muted"><%= r.handle_note %></div>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+  <% if (reports.length >= limit) { %><p class="hint">只显示前 <%= limit %> 条。</p><% } %>
+<% } %>
+
+<%- include('../partials/footer') %>

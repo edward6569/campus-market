@@ -2,7 +2,7 @@
 <%- include('../partials/admin-nav', { active: 'logs' }) %>
 
 <h1>操作记录</h1>
-<p class="muted">管理员的违规下架、恢复、封禁、解封、导入和删除名单都会记录在这里，共 <%= total %> 条。</p>
+<p class="muted">管理员的违规下架、恢复、封禁、解封、导入和删除名单、删除留言、驳回举报都会记录在这里，共 <%= total %> 条。</p>
 
 <form method="get" action="/admin/logs" class="admin-inline-form">
   <select name="action">
@@ -30,6 +30,10 @@
               <a href="/items/<%= log.target_id %>"><%= log.item_title || ('商品 ' + log.target_id) %></a>
             <% } else if (log.target_type === 'user') { %>
               <a href="/admin/users/<%= log.target_id %>"><%= log.user_nickname || ('用户 ' + log.target_id) %></a>
+            <% } else if (log.target_type === 'message') { %>
+              留言 #<%= log.target_id %>
+            <% } else if (log.target_type === 'report') { %>
+              <a href="/admin/reports?status=2">举报 #<%= log.target_id %></a>
             <% } else { %>
               学生名单
             <% } %>

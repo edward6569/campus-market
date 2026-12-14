@@ -517,7 +517,7 @@ module.exports = {
     ctx.check('T-NF2-07', 'private_messages 原样保存', await ctx.q('SELECT content FROM private_messages WHERE conversation_id = 1 ORDER BY id DESC LIMIT 1'), pmPayload);
     ctx.check('T-NF2-07', '管理员仍只有 1 个，lisi 仍是普通用户', await ctx.q('SELECT (SELECT COUNT(*) FROM users WHERE role = 1), (SELECT role FROM users WHERE id = 3)'), '1\t0');
 
-    // T-NF2-08 异常：路径参数中的注入载荷，最后确认 9 张表都在
+    // T-NF2-08 异常：路径参数中的注入载荷，最后确认 10 张表都在
     r = await ctx.newClient().get('/items/' + encodeURIComponent('1 OR 1=1'));
     ctx.check('T-NF2-08', '/items/1 OR 1=1 返回 404', r.status, 404);
     r = await ctx.newClient().get('/items/1;DROP%20TABLE%20items');
@@ -527,7 +527,7 @@ module.exports = {
     r = await ctx.admin.post('/admin/users/' + encodeURIComponent('3 OR 1=1') + '/ban', { reason: '注入测试封禁' });
     ctx.check('T-NF2-08', '/admin/users/3 OR 1=1/ban 返回 404', r.status, 404);
     ctx.check('T-NF2-08', '没有任何普通用户被新封禁（只有 zhaoliu）', await ctx.q('SELECT GROUP_CONCAT(id) FROM users WHERE status = 0'), '5');
-    ctx.check('T-NF2-08', '数据库 9 张表都在', (await ctx.rows('SHOW TABLES')).length, 9);
+    ctx.check('T-NF2-08', '数据库 10 张表都在（含 F22 新增的 reports）', (await ctx.rows('SHOW TABLES')).length, 10);
 
     // ================= NF3 归属校验（汇总） =================
 

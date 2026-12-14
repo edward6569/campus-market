@@ -10,7 +10,9 @@ var ACTIONS = {
   ban: '封禁用户',
   unban: '解封用户',
   import: '导入名单',
-  delete_student: '删除名单学生'
+  delete_student: '删除名单学生',
+  delete_message: '删除留言',
+  dismiss_report: '驳回举报'
 };
 function create(conn, log, callback) {
   conn.query(

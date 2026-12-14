@@ -1,6 +1,7 @@
 // 登录相关中间件（NF4、NF11）
 var userModel = require('../models/userModel');
 var chatModel = require('../models/chatModel');
+var reportModel = require('../models/reportModel');
 var crypto = require('crypto');
 var CONSTANTS = require('../utils/constants');
 
@@ -26,6 +27,7 @@ function loadUser(req, res, next) {
   req.user = null;
   res.locals.currentUser = null;
   res.locals.unreadCount = 0;
+  res.locals.pendingReports = 0;
   if (!req.session.userId) {
     return next();
   }
@@ -55,7 +57,17 @@ function loadUser(req, res, next) {
         return next(err);
       }
       res.locals.unreadCount = n;
-      next();
+      if (user.role !== CONSTANTS.ROLE.ADMIN) {
+        return next();
+      }
+      // 管理员：后台导航显示待处理的举报数（F22）
+      reportModel.countPending(function (err, pending) {
+        if (err) {
+          return next(err);
+        }
+        res.locals.pendingReports = pending;
+        next();
+      });
     });
   });
 }

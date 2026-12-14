@@ -5,6 +5,7 @@ var upload = require('../utils/upload');
 var itemController = require('../controllers/itemController');
 var messageController = require('../controllers/messageController');
 var favoriteController = require('../controllers/favoriteController');
+var reportController = require('../controllers/reportController');
 var chatController = require('../controllers/chatController');
 var checkId = require('./param');
 
@@ -26,5 +27,7 @@ router.get('/favorites', auth.requireMember, favoriteController.list);
 router.post('/items/:id/chat', auth.requireMember, chatController.start);
 
 router.post('/messages/:id/delete', auth.requireMember, messageController.remove);
+router.post('/items/:id/report', auth.requireMember, reportController.reportItem);
+router.post('/messages/:id/report', auth.requireMember, reportController.reportMessage);
 
 module.exports = router;

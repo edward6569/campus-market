@@ -1,4 +1,4 @@
-// 管理后台（A01–A17），整个路由都要求管理员身份
+// 管理后台（A01–A21），整个路由都要求管理员身份
 var express = require('express');
 var auth = require('../middlewares/auth');
 var adminController = require('../controllers/adminController');
@@ -29,6 +29,12 @@ router.post('/students/import', upload.rosterFile, adminController.importStudent
 router.post('/students/delete', adminController.deleteStudent);
 
 router.get('/logs', adminController.logs);
+
+router.post('/messages/:id/delete', adminController.deleteMessage);
+
+router.get('/reports', adminController.reports);
+router.post('/reports/:id/handle', adminController.handleReport);
+router.post('/reports/:id/dismiss', adminController.dismissReport);
 
 router.get('/items', adminController.items);
 router.post('/items/:id/takedown', adminController.takedown);

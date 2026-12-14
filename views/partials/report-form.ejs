@@ -1,0 +1,12 @@
+<%# 举报表单（F22）：action 为提交地址，label 为按钮文字 -%>
+<details class="report-box">
+  <summary><%= label %></summary>
+  <form method="post" action="<%= action %>" class="report-form">
+    <select name="reason" required>
+      <option value="">选择举报原因</option>
+      <% REPORT_REASONS.forEach(function (r) { %><option value="<%= r %>"><%= r %></option><% }); %>
+    </select>
+    <input type="text" name="detail" maxlength="200" placeholder="补充说明（选填，200 字以内）">
+    <button type="submit" class="btn btn-small">提交举报</button>
+  </form>
+</details>
