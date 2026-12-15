@@ -14,6 +14,7 @@ var conn = mysql.createConnection({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   charset: 'utf8mb4',
+  allowPublicKeyRetrieval: true, // 原因见 config/db.js
   multipleStatements: true
 });
 

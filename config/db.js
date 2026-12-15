@@ -8,6 +8,9 @@ var pool = mysql.createPool({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME || 'campus_market',
   charset: 'utf8mb4',
+  // MySQL 8 新建账号默认用 caching_sha2_password，账号刚创建或 MySQL 重启后的第一次登录
+  // 需要向服务器取 RSA 公钥，不开这一项会连不上（数据库在本机，没有被中间人替换公钥的风险）
+  allowPublicKeyRetrieval: true,
   timezone: '+08:00',
   dateStrings: true,
   waitForConnections: true,
