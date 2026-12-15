@@ -68,7 +68,7 @@ npm run import-students -- "名单文件.xls"
 
 - 支持 `.xls`、`.xlsx` 和 `.csv`（UTF-8 或 GBK），不超过 2MB；标题行、备注行会自动跳过。
 - 学号已在名单里的只更新姓名，不影响已注册的账号；可以多次导入不同班级的名单。
-- 整理后的名单保存在 `data/students.local.csv`。它含有真实姓名和学号，已加入 `.gitignore`，**不会提交到仓库**；`npm run initdb` 重建数据库后会自动重新导入。
+- 整理后的名单保存在 `data/students.local.csv`。它含有真实姓名和学号，已加入 `.gitignore`，**不会提交到仓库**；`npm run initdb` 重建数据库后会自动重新导入；没有这个文件时（例如刚从 GitHub 下载代码），initdb 会提示“没有找到真实学生名单”并跳过，只保留演示名单，不影响启动和测试。
 
 ## 冒烟测试
 
