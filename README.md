@@ -15,14 +15,22 @@
 ## 环境准备
 
 - Node.js 18 及以上
-- MySQL 8.x（开发环境为 8.4.9）
+- MySQL 8.x（开发环境为 8.4.9，MySQL 8.0 也已验证可用）
+- 能访问外网：`npm install` 除了 npm 源，还要从 SheetJS 官方地址 `cdn.sheetjs.com` 下载 `xlsx`（读取 Excel 名单用；SheetJS 的新版本只在官方地址发布，npm 源上的版本停在有已知漏洞的 0.18.5）。如果网络访问不了这个域名，安装会报 403 或一直卡住，需要换一个能上网的网络
 
-在 MySQL 里为项目创建一个账号（用 root 执行一次）：
+用 MySQL 的 root 账号登录：
+
+- Windows / macOS 官方安装包：`mysql -u root -p`，输入安装时设置的 root 密码
+- Ubuntu / Debian 用 apt 安装的：`sudo mysql`（这种安装方式下 root 不用密码，只能用 sudo 登录）
+
+登录后执行下面两条语句，为项目创建一个账号（只需执行一次）：
 
 ```sql
 CREATE USER 'campus'@'localhost' IDENTIFIED BY '你的密码';
 GRANT ALL PRIVILEGES ON campus_market.* TO 'campus'@'localhost';
 ```
+
+`campus_market` 数据库不用手动创建，`npm run initdb` 会自动建好。
 
 然后把 `.env.example` 复制为 `.env`，填写上面的密码和一串随机的 `SESSION_SECRET`。
 
@@ -81,6 +89,8 @@ npm run test:cases
 ```
 
 执行 `tests/cases/` 下全部 354 条用例（每组执行前自动重置数据库，执行完再重置一次）；`npm run test:cases f08` 只执行文件名包含 `f08` 的组。结果写入 `tests/results/latest.json`，再执行 `node scripts/gen-m4-doc.js` 重新生成 [M4-测试用例表.md](M4-测试用例表.md)。
+
+部分页面适配用例要打开真实浏览器检查：T-NF8-04 需要 **Google Chrome**，T-NF8-08 需要 **Microsoft Edge**，T-NF4-08 需要两者之一。脚本会在 Windows、macOS 的默认安装位置和 Linux 的 `/usr/bin/google-chrome`、`/usr/bin/microsoft-edge` 查找；装在其他位置的，执行前用环境变量 `CHROME_PATH`、`EDGE_PATH` 指定可执行文件路径。没有对应浏览器的机器上，这几条会判为未通过（显示“未找到”），其余用例不受影响。
 
 ## 目录结构
 
