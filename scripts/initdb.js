@@ -33,8 +33,14 @@ function clearUploads() {
 // 用 npm run import-students 导入过的真实名单（data/students.local.csv，不提交）在重建后自动导回
 function importLocalRoster(done) {
   var roster = require('../utils/roster');
+  if (!fs.existsSync(roster.LOCAL_FILE)) {
+    console.log('提示：没有找到真实学生名单 data/students.local.csv，已跳过导入，目前只有演示名单里的学生可以注册。');
+    console.log('      要加入本校学生，请用 admin 登录后在“管理后台 → 学生名单”导入，或执行 npm run import-students -- "名单文件.xls"');
+    return done();
+  }
   var students = roster.readLocal();
   if (!students.length) {
+    console.log('提示：data/students.local.csv 里没有有效的学号和姓名，已跳过导入');
     return done();
   }
   require('./import-students').importToDb(students, function (err, added) {
