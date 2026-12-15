@@ -2,6 +2,7 @@
 var userModel = require('../models/userModel');
 var chatModel = require('../models/chatModel');
 var reportModel = require('../models/reportModel');
+var resetModel = require('../models/passwordResetModel');
 var crypto = require('crypto');
 var CONSTANTS = require('../utils/constants');
 
@@ -28,6 +29,7 @@ function loadUser(req, res, next) {
   res.locals.currentUser = null;
   res.locals.unreadCount = 0;
   res.locals.pendingReports = 0;
+  res.locals.pendingResets = 0;
   if (!req.session.userId) {
     return next();
   }
@@ -66,7 +68,14 @@ function loadUser(req, res, next) {
           return next(err);
         }
         res.locals.pendingReports = pending;
-        next();
+        // 待核实的忘记密码申请数（F24）
+        resetModel.countPending(function (err, resets) {
+          if (err) {
+            return next(err);
+          }
+          res.locals.pendingResets = resets;
+          next();
+        });
       });
     });
   });

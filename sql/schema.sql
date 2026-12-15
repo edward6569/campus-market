@@ -130,7 +130,7 @@ CREATE TABLE private_messages (
 CREATE TABLE admin_logs (
   id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   admin_id     INT UNSIGNED NOT NULL COMMENT '操作的管理员',
-  action       VARCHAR(20)  NOT NULL COMMENT 'takedown、restore、ban、unban、import、delete_student、delete_message、dismiss_report',
+  action       VARCHAR(20)  NOT NULL COMMENT 'takedown、restore、ban、unban、import、delete_student、delete_message、dismiss_report、reset_issue、reset_reject',
   target_type  VARCHAR(10)  NOT NULL COMMENT 'item、user、student（target_id 为 0）、message 或 report',
   target_id    INT UNSIGNED NOT NULL COMMENT '商品 id 或用户 id；导入名单为 0',
   reason       VARCHAR(100) NULL     COMMENT '下架或封禁原因；导入名单时为文件名与人数',
@@ -173,3 +173,25 @@ CREATE TABLE reports (
   CONSTRAINT fk_reports_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE,
   CONSTRAINT fk_reports_admin FOREIGN KEY (handled_by) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='举报';
+
+-- 忘记密码（F24）：用户提交申请，管理员当面核实后发放一次性重置码；重置码只保存 SHA-256 散列
+CREATE TABLE password_resets (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id      INT UNSIGNED NOT NULL COMMENT '申请重置的用户',
+  note         VARCHAR(100) NULL     COMMENT '用户填写的说明',
+  status       TINYINT      NOT NULL DEFAULT 0 COMMENT '0 待核实，1 已发码，2 已驳回，3 已使用，4 已作废',
+  code_hash    CHAR(64)     NULL     COMMENT '重置码的 SHA-256；用过、驳回或作废后清空',
+  expires_at   DATETIME     NULL     COMMENT '重置码过期时间（发码后 30 分钟）',
+  attempts     TINYINT      NOT NULL DEFAULT 0 COMMENT '重置码输错次数，达到 5 次作废',
+  handled_by   INT UNSIGNED NULL     COMMENT '处理的管理员',
+  handled_at   DATETIME     NULL,
+  handle_note  VARCHAR(100) NULL     COMMENT '驳回理由',
+  used_at      DATETIME     NULL,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_resets_user (user_id, status),
+  KEY idx_resets_status (status, created_at),
+  CONSTRAINT fk_resets_user FOREIGN KEY (user_id) REFERENCES users (id),
+  CONSTRAINT fk_resets_admin FOREIGN KEY (handled_by) REFERENCES users (id),
+  CONSTRAINT ck_resets_status CHECK (status BETWEEN 0 AND 4)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='忘记密码申请';

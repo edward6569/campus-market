@@ -1,4 +1,4 @@
-// 管理后台：F13 分类管理、F14 用户管理、F15 违规下架、F16 封禁用户、F17 学生名单、F19 操作记录、F22 举报处理、F23 删除留言
+// 管理后台：F13 分类管理、F14 用户管理、F15 违规下架、F16 封禁用户、F17 学生名单、F19 操作记录、F22 举报处理、F23 删除留言、F24 密码重置
 var db = require('../config/db');
 var categoryModel = require('../models/categoryModel');
 var userModel = require('../models/userModel');
@@ -7,6 +7,8 @@ var adminLogModel = require('../models/adminLogModel');
 var studentModel = require('../models/studentModel');
 var messageModel = require('../models/messageModel');
 var reportModel = require('../models/reportModel');
+var resetModel = require('../models/passwordResetModel');
+var resetController = require('./resetController');
 var roster = require('../utils/roster');
 var validate = require('../utils/validate');
 var CONSTANTS = require('../utils/constants');
@@ -651,7 +653,101 @@ function dismissReport(req, res, next) {
   });
 }
 
+// ---------- F24 密码重置 ----------
+
+function resets(req, res, next) {
+  var pending = validate.str(req.query.view) !== 'done';
+  resetModel.list(pending, function (err, list) {
+    if (err) {
+      return next(err);
+    }
+    res.render('admin/resets', {
+      title: '密码重置', resets: list, pending: pending, limit: resetModel.LIST_LIMIT,
+      codeMinutes: resetModel.CODE_MINUTES, maxAttempts: resetModel.MAX_ATTEMPTS
+    });
+  });
+}
+
+// 核实通过：生成重置码，只在这一次的提示里显示；已发过码的可以重新生成（旧码作废）
+function issueReset(req, res, next) {
+  var id = validate.toId(req.params.id);
+  var back = '/admin/resets';
+  resetModel.findById(id, function (err, reset) {
+    if (err) {
+      return next(err);
+    }
+    if (!reset) {
+      return res.status(404).render('404');
+    }
+    var code = resetController.newCode();
+    db.withTransaction(function (conn, done) {
+      resetModel.issue(conn, reset.id, reset.user_id, req.user.id, resetController.hashCode(code), function (err, changed) {
+        if (err || !changed) {
+          return done(err, 0);
+        }
+        adminLogModel.create(conn, {
+          adminId: req.user.id, action: 'reset_issue', targetType: 'user', targetId: reset.user_id,
+          reason: '申请 #' + reset.id + '，核实后发放重置码'
+        }, function (err) {
+          done(err, 1);
+        });
+      });
+    }, function (err, changed) {
+      if (err) {
+        return next(err);
+      }
+      if (!changed) {
+        req.flash('error', '这条申请已经处理完了，不能发放重置码');
+        return res.redirect(back);
+      }
+      req.flash('success', '已为“' + reset.nickname + '（' + reset.username + '）”生成重置码 ' + code + '，' +
+        resetModel.CODE_MINUTES + ' 分钟内有效，只显示这一次，请当面告知本人');
+      res.redirect(back + '?view=done');
+    });
+  });
+}
+
+function rejectReset(req, res, next) {
+  var id = validate.toId(req.params.id);
+  var back = '/admin/resets';
+  var note = validate.str(req.body.note) || '未能核实是本人';
+  if (validate.charLen(note) > 100) {
+    req.flash('error', '驳回理由不能超过 100 字');
+    return res.redirect(back);
+  }
+  resetModel.findById(id, function (err, reset) {
+    if (err) {
+      return next(err);
+    }
+    if (!reset) {
+      return res.status(404).render('404');
+    }
+    db.withTransaction(function (conn, done) {
+      resetModel.reject(conn, reset.id, req.user.id, note, function (err, changed) {
+        if (err || !changed) {
+          return done(err, 0);
+        }
+        adminLogModel.create(conn, {
+          adminId: req.user.id, action: 'reset_reject', targetType: 'user', targetId: reset.user_id,
+          reason: ('申请 #' + reset.id + '：' + note).slice(0, 100)
+        }, function (err) {
+          done(err, 1);
+        });
+      });
+    }, function (err, changed) {
+      if (err) {
+        return next(err);
+      }
+      req.flash(changed ? 'success' : 'error', changed ? '已驳回这条申请，已发出的重置码同时作废' : '这条申请已经处理完了');
+      res.redirect(back);
+    });
+  });
+}
+
 module.exports = {
+  resets: resets,
+  issueReset: issueReset,
+  rejectReset: rejectReset,
   deleteMessage: deleteMessage,
   reports: reports,
   handleReport: handleReport,

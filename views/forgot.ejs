@@ -1,0 +1,28 @@
+<%- include('partials/header') %>
+
+<div class="form-page narrow">
+  <h1>忘记密码</h1>
+  <p class="muted">填写注册时的用户名、学号和真实姓名提交申请，然后带上学生证找管理员当面核实，领取一次性重置码。</p>
+  <form method="post" action="/forgot" class="form" novalidate>
+    <label>用户名
+      <input type="text" name="username" value="<%= form.username || '' %>" maxlength="20" autocomplete="username">
+      <% if (errors.username) { %><span class="field-error"><%= errors.username %></span><% } %>
+    </label>
+    <label>学号
+      <input type="text" name="studentNo" value="<%= form.studentNo || '' %>" maxlength="20" autocomplete="off">
+      <% if (errors.studentNo) { %><span class="field-error"><%= errors.studentNo %></span><% } %>
+    </label>
+    <label>真实姓名
+      <input type="text" name="realName" value="<%= form.realName || '' %>" maxlength="20" autocomplete="name">
+      <% if (errors.realName) { %><span class="field-error"><%= errors.realName %></span><% } %>
+    </label>
+    <label>说明（选填）
+      <input type="text" name="note" value="<%= form.note || '' %>" maxlength="100" placeholder="例如：换了手机，忘记密码（100 字以内）">
+      <% if (errors.note) { %><span class="field-error"><%= errors.note %></span><% } %>
+    </label>
+    <button type="submit" class="btn btn-primary btn-block">提交申请</button>
+    <p class="muted center">已经拿到重置码？<a href="/reset">设置新密码</a> · <a href="/login">返回登录</a></p>
+  </form>
+</div>
+
+<%- include('partials/footer') %>

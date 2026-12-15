@@ -2,7 +2,7 @@
 <%- include('../partials/admin-nav', { active: 'logs' }) %>
 
 <h1>操作记录</h1>
-<p class="muted">管理员的违规下架、恢复、封禁、解封、导入和删除名单、删除留言、驳回举报都会记录在这里，共 <%= total %> 条。</p>
+<p class="muted">管理员的违规下架、恢复、封禁、解封、导入和删除名单、删除留言、驳回举报、发放重置码和驳回重置申请都会记录在这里，共 <%= total %> 条。</p>
 
 <form method="get" action="/admin/logs" class="admin-inline-form">
   <select name="action">

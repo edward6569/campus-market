@@ -79,3 +79,7 @@ INSERT INTO admin_logs (admin_id, action, target_type, target_id, reason, create
 INSERT INTO reports (reporter_id, target_type, target_id, item_id, target_text, reason, detail, status, handled_by, handled_at, handle_note, created_at) VALUES
   (3, 'item', 7, 7, '宿舍小台灯 USB 充电', '虚假信息', '图片像是网上找的，问卖家要实拍图没有回复', 0, NULL, NULL, NULL, NOW() - INTERVAL 3 HOUR),
   (3, 'item', 14, 14, '防晒喷雾 用过一次', '虚假信息', '描述说用过一次，实际剩一半', 1, 1, NOW() - INTERVAL 4 DAY, '商品描述与实物不符，多名同学反馈', NOW() - INTERVAL 5 DAY);
+
+-- 忘记密码申请（F24）：五五开的一条待核实申请，演示后台发放重置码
+INSERT INTO password_resets (user_id, note, created_at) VALUES
+  (4, '换了新手机，浏览器没保存密码', NOW() - INTERVAL 40 MINUTE);

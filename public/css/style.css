@@ -271,3 +271,7 @@ img.avatar-small { display: inline-block; }
 .report-table .reason-form { flex-wrap: nowrap; margin-bottom: 6px; }
 .report-table .reason-form input[type=text] { flex: 1 1 auto; min-width: 0; }
 .report-table .reason-form .btn { white-space: nowrap; }
+
+/* 忘记密码（F24） */
+.code-input { letter-spacing: 2px; text-transform: uppercase; }
+.report-table .inline-form { margin-bottom: 6px; }

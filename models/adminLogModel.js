@@ -12,7 +12,9 @@ var ACTIONS = {
   import: '导入名单',
   delete_student: '删除名单学生',
   delete_message: '删除留言',
-  dismiss_report: '驳回举报'
+  dismiss_report: '驳回举报',
+  reset_issue: '发放重置码',
+  reset_reject: '驳回重置申请'
 };
 function create(conn, log, callback) {
   conn.query(

@@ -199,6 +199,10 @@ function connectCdp(url) {
       }
     };
     ws.onclose = function () {
+      page.closed = true;
+      if (page.onClosed) {
+        page.onClosed();
+      }
       Object.keys(page.pending).forEach(function (id) {
         clearTimeout(page.pending[id].timer);
         page.pending[id].rej(new Error('浏览器已关闭'));
@@ -233,7 +237,9 @@ async function launchBrowser(exe, userDir) {
   ], { stdio: 'ignore' });
   var port = 0;
   var k;
-  for (k = 0; k < 150 && !port && proc.exitCode === null; k++) {
+  // Edge 更新后 msedge.exe 只是启动器：把浏览器交给新版本的进程后立即以 0 退出（第 10 轮发现），
+  // 所以启动器正常退出时继续等端口文件，只有异常退出（退出码不为 0）才算没启动
+  for (k = 0; k < 150 && !port && (proc.exitCode === null || proc.exitCode === 0); k++) {
     await delay(100);
     if (fs.existsSync(portFile)) {
       port = Number(fs.readFileSync(portFile, 'utf8').split('\n')[0]) || 0;
@@ -241,6 +247,7 @@ async function launchBrowser(exe, userDir) {
   }
   if (!port) {
     proc.kill();
+    killByUserDir(userDir);
     throw new Error('浏览器没有启动：' + exe);
   }
   var targets = [];
@@ -254,6 +261,7 @@ async function launchBrowser(exe, userDir) {
   }
   var page = await connectCdp(targets[0].webSocketDebuggerUrl);
   page.proc = proc;
+  page.userDir = userDir;
   await page.send('Page.enable');
   await page.send('Network.enable');
   return page;
@@ -265,7 +273,7 @@ async function closeBrowser(page) {
     return;
   }
   var proc = page.proc;
-  var exited = new Promise(function (resolve) {
+  var launcherExited = new Promise(function (resolve) {
     if (proc.exitCode !== null || proc.signalCode !== null) {
       return resolve();
     }
@@ -273,16 +281,41 @@ async function closeBrowser(page) {
       resolve();
     });
   });
+  // 调试连接断开说明浏览器本身已经退出（启动器可能早就退出了）
+  var disconnected = new Promise(function (resolve) {
+    if (page.closed) {
+      return resolve();
+    }
+    page.onClosed = resolve;
+  });
   page.send('Browser.close').catch(function () {});
-  var how = await Promise.race([exited.then(function () { return 'exit'; }), delay(10000).then(function () { return 'timeout'; })]);
+  var how = await Promise.race([
+    Promise.all([launcherExited, disconnected]).then(function () { return 'exit'; }),
+    delay(10000).then(function () { return 'timeout'; })
+  ]);
   if (how === 'timeout') {
     proc.kill();
-    await exited;
+    killByUserDir(page.userDir);
   }
   try {
     page.ws.close();
   } catch (e) {
     // 已关闭
+  }
+}
+
+// 超时或启动失败时，按本次测试创建的临时用户资料目录结束残留的浏览器进程（不会影响用户自己打开的浏览器）
+function killByUserDir(userDir) {
+  if (process.platform !== 'win32' || !userDir || !/^(nf8-chrome|nf8-edge|f4-13)-/.test(path.basename(userDir))) {
+    return;
+  }
+  var needle = path.basename(userDir).replace(/'/g, '');
+  try {
+    childProcess.execFileSync('powershell', ['-NoProfile', '-Command',
+      "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*" + needle + "*' -and $_.ProcessId -ne $PID } | " +
+      'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }'], { stdio: 'ignore', timeout: 20000 });
+  } catch (e) {
+    // 结束不了也不影响结果
   }
 }
 
@@ -517,7 +550,7 @@ module.exports = {
     ctx.check('T-NF2-07', 'private_messages 原样保存', await ctx.q('SELECT content FROM private_messages WHERE conversation_id = 1 ORDER BY id DESC LIMIT 1'), pmPayload);
     ctx.check('T-NF2-07', '管理员仍只有 1 个，lisi 仍是普通用户', await ctx.q('SELECT (SELECT COUNT(*) FROM users WHERE role = 1), (SELECT role FROM users WHERE id = 3)'), '1\t0');
 
-    // T-NF2-08 异常：路径参数中的注入载荷，最后确认 10 张表都在
+    // T-NF2-08 异常：路径参数中的注入载荷，最后确认 11 张表都在
     r = await ctx.newClient().get('/items/' + encodeURIComponent('1 OR 1=1'));
     ctx.check('T-NF2-08', '/items/1 OR 1=1 返回 404', r.status, 404);
     r = await ctx.newClient().get('/items/1;DROP%20TABLE%20items');
@@ -527,7 +560,7 @@ module.exports = {
     r = await ctx.admin.post('/admin/users/' + encodeURIComponent('3 OR 1=1') + '/ban', { reason: '注入测试封禁' });
     ctx.check('T-NF2-08', '/admin/users/3 OR 1=1/ban 返回 404', r.status, 404);
     ctx.check('T-NF2-08', '没有任何普通用户被新封禁（只有 zhaoliu）', await ctx.q('SELECT GROUP_CONCAT(id) FROM users WHERE status = 0'), '5');
-    ctx.check('T-NF2-08', '数据库 10 张表都在（含 F22 新增的 reports）', (await ctx.rows('SHOW TABLES')).length, 10);
+    ctx.check('T-NF2-08', '数据库 11 张表都在（含 F22 的 reports、F24 的 password_resets）', (await ctx.rows('SHOW TABLES')).length, 11);
 
     // ================= NF3 归属校验（汇总） =================
 

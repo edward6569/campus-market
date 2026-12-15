@@ -1,0 +1,49 @@
+<%- include('../partials/header') %>
+<%- include('../partials/admin-nav', { active: 'resets' }) %>
+
+<h1>密码重置</h1>
+<p class="muted">请让申请人带学生证当面核实，确认学号、姓名与本人一致后再点“核实通过”。重置码只在生成后显示一次，<%= codeMinutes %> 分钟内有效，输错 <%= maxAttempts %> 次作废。</p>
+
+<div class="categories">
+  <a href="/admin/resets" class="chip <%= pending ? 'active' : '' %>">待核实</a>
+  <a href="/admin/resets?view=done" class="chip <%= pending ? '' : 'active' %>">已处理</a>
+</div>
+
+<% if (resets.length === 0) { %>
+  <div class="empty"><%= pending ? '目前没有待核实的申请' : '还没有处理过的申请' %></div>
+<% } else { %>
+  <table class="table report-table">
+    <thead><tr><th>申请时间</th><th>用户</th><th>学号 / 姓名</th><th>说明</th><th><%= pending ? '处理' : '结果' %></th></tr></thead>
+    <tbody>
+      <% resets.forEach(function (r) { %>
+        <tr>
+          <td><%= timeText(r.created_at) %></td>
+          <td><a href="/admin/users/<%= r.user_id %>"><%= r.nickname %></a><div class="muted"><%= r.username %></div><% if (r.user_status === 0) { %><span class="tag">已封禁</span><% } %></td>
+          <td><%= r.student_no %><div class="muted"><%= r.real_name || '（名单中已无此人）' %></div></td>
+          <td><%= r.note || '' %></td>
+          <td>
+            <% if (r.status === 1) { %>
+              <% if (r.code_valid) { %>已发码 · <%= r.handler_name %> · <%= timeText(r.handled_at) %><div class="muted">有效期到 <%= timeText(r.expires_at) %>，已输错 <%= r.attempts %> 次</div>
+              <% } else { %>重置码已过期<div class="muted">发放于 <%= timeText(r.handled_at) %></div><% } %>
+            <% } else if (r.status === 2) { %>已驳回 · <%= r.handler_name %> · <%= timeText(r.handled_at) %><div class="muted"><%= r.handle_note %></div>
+            <% } else if (r.status === 3) { %>已重置密码 · <%= timeText(r.used_at) %>
+            <% } else if (r.status === 4) { %>已作废<div class="muted">输错次数过多或已发放新码</div>
+            <% } %>
+            <% if (r.status === 0 || r.status === 1) { %>
+              <form method="post" action="/admin/resets/<%= r.id %>/issue" class="inline-form">
+                <button type="submit" class="btn btn-small btn-primary"><%= r.status === 0 ? '核实通过，生成重置码' : '重新生成重置码' %></button>
+              </form>
+              <form method="post" action="/admin/resets/<%= r.id %>/reject" class="reason-form">
+                <input type="text" name="note" maxlength="100" placeholder="<%= r.status === 0 ? '驳回理由（选填）' : '作废理由（选填）' %>">
+                <button type="submit" class="btn btn-small"><%= r.status === 0 ? '驳回' : '作废' %></button>
+              </form>
+            <% } %>
+          </td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+  <% if (resets.length >= limit) { %><p class="hint">只显示前 <%= limit %> 条。</p><% } %>
+<% } %>
+
+<%- include('../partials/footer') %>
