@@ -7,6 +7,7 @@
 <dl class="detail-meta">
   <dt>学号</dt><dd><%= profile.student_no %></dd>
   <dt>姓名</dt><dd><%= profile.real_name %></dd>
+  <dt>手机号</dt><dd><%= profile.phone || '—' %></dd>
   <dt>注册时间</dt><dd><%= timeText(profile.created_at) %></dd>
   <dt>账号状态</dt>
   <dd>

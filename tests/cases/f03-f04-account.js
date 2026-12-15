@@ -6,8 +6,16 @@
 var GOOD_PWD = 'abc123';
 
 // 一份能通过全部校验的注册表单（何小美），用 o 覆盖个别字段来制造单一错误
+var phoneSeq = 0;
+// F25 起手机号必填且不能重复：每次生成一个不同的号码
+function nextPhone() {
+  phoneSeq++;
+  return '1370000' + String(10000 + phoneSeq).slice(1);
+}
+
 function regForm(o) {
   var f = {
+    phone: nextPhone(),
     studentNo: '2023001012',
     realName: '何小美',
     username: 'hexiaomei',
@@ -75,7 +83,7 @@ module.exports = {
     // T-F3-01 游客打开注册页
     r = await ctx.guest.get('/register');
     ctx.check('T-F3-01', 'GET /register 状态码', r.status, 200);
-    ['studentNo', 'realName', 'username', 'nickname', 'password', 'password2'].forEach(function (name) {
+    ['studentNo', 'realName', 'username', 'nickname', 'phone', 'password', 'password2'].forEach(function (name) {
       ctx.check('T-F3-01', '表单含字段 ' + name, r.text.indexOf('name="' + name + '"') !== -1, true);
     });
     ctx.check('T-F3-01', '表单提交到 POST /register', /<form method="post" action="\/register"/.test(r.text), true);
@@ -83,7 +91,7 @@ module.exports = {
     // T-F3-02 名单内学生正常注册：跳登录页并提示，users 表新增一条 bcrypt 加密的记录
     c = ctx.newClient('reg-sunqi');
     n0 = Number(await userCount());
-    r = await c.post('/register', {
+    r = await c.post('/register', { phone: '13910000001',
       studentNo: '2023001005', realName: '孙七', username: 'sunqi', nickname: '孙七七',
       password: GOOD_PWD, password2: GOOD_PWD
     });
@@ -113,7 +121,7 @@ module.exports = {
 
     // T-F3-04 边界值（下限）注册成功：用户名 4 位、昵称 12 字、密码 6 位；伪造 role=1 无效
     c = ctx.newClient('reg-zhouba');
-    r = await c.post('/register', {
+    r = await c.post('/register', { phone: '13910000002',
       studentNo: '2023001006', realName: '周八', username: 'zb_8', nickname: '一二三四五六七八九十甲乙',
       password: 'ab12cd', password2: 'ab12cd', role: '1', status: '0'
     });
@@ -126,7 +134,7 @@ module.exports = {
 
     // T-F3-05 边界值（上限）注册成功：用户名 20 位、昵称 1 字、密码 20 位
     c = ctx.newClient('reg-wujiu');
-    r = await c.post('/register', {
+    r = await c.post('/register', { phone: '13910000003',
       studentNo: '2023001007', realName: '吴九', username: 'abcdefghij_123456789', nickname: '九',
       password: 'Pw_4567890abcdefghij', password2: 'Pw_4567890abcdefghij'
     });
@@ -496,7 +504,7 @@ module.exports = {
 
     // T-R11-04 会话固定：登录成功后换新的 session id，登录前的 id 失效
     var attacker = ctx.newClient('attacker');
-    r = await attacker.post('/register', {
+    r = await attacker.post('/register', { phone: '13910000004',
       studentNo: '2023001011', realName: '黄小刚', username: 'huangxg', nickname: '小刚',
       password: GOOD_PWD, password2: GOOD_PWD
     });

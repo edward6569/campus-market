@@ -18,12 +18,13 @@ INSERT INTO students (student_no, real_name) VALUES
   ('2023001012', '何小美');
 
 -- 用户：1 管理员（无学号）；2–4 普通用户；5 已封禁
-INSERT INTO users (id, student_no, username, password_hash, nickname, role, status, ban_reason, banned_at, created_at) VALUES
-  (1, NULL,         'admin',    '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '平台管理员', 1, 1, NULL, NULL, NOW() - INTERVAL 30 DAY),
-  (2, '2023001001', 'zhangsan', '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '小张学长',   0, 1, NULL, NULL, NOW() - INTERVAL 20 DAY),
-  (3, '2023001002', 'lisi',     '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '李同学',     0, 1, NULL, NULL, NOW() - INTERVAL 18 DAY),
-  (4, '2023001003', 'wangwu',   '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '五五开',     0, 1, NULL, NULL, NOW() - INTERVAL 15 DAY),
-  (5, '2023001004', 'zhaoliu',  '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '六六',       0, 0, '发布违规商品，多次提醒仍未整改', NOW() - INTERVAL 2 DAY, NOW() - INTERVAL 12 DAY);
+-- 手机号是演示用的虚构号码（F25）
+INSERT INTO users (id, student_no, username, password_hash, nickname, phone, role, status, ban_reason, banned_at, created_at) VALUES
+  (1, NULL,         'admin',    '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '平台管理员', NULL,          1, 1, NULL, NULL, NOW() - INTERVAL 30 DAY),
+  (2, '2023001001', 'zhangsan', '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '小张学长',   '13800001001', 0, 1, NULL, NULL, NOW() - INTERVAL 20 DAY),
+  (3, '2023001002', 'lisi',     '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '李同学',     '13800001002', 0, 1, NULL, NULL, NOW() - INTERVAL 18 DAY),
+  (4, '2023001003', 'wangwu',   '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '五五开',     '13800001003', 0, 1, NULL, NULL, NOW() - INTERVAL 15 DAY),
+  (5, '2023001004', 'zhaoliu',  '$2b$10$S/jiI3ZKgLHhrmsSBssavu7hSORV20fFIgzCiKmW7P4ei68adwCRy', '六六',       '13800001004', 0, 0, '发布违规商品，多次提醒仍未整改', NOW() - INTERVAL 2 DAY, NOW() - INTERVAL 12 DAY);
 
 -- 一个停用的分类（id 8），用来演示停用后首页不再显示
 INSERT INTO categories (id, name, sort_order, is_enabled) VALUES (8, '票券卡券', 70, 0);

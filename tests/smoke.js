@@ -80,7 +80,8 @@ async function q(sql, params) {
   check('NF7 不存在路径 404', (await guest.get('/no-such-page')).status, 404);
 
   // ---------- F3 ----------
-  function reg(o) { return Object.assign({ studentNo: '2023001005', realName: '孙七', username: 'sunqi', nickname: '七七', password: '123456', password2: '123456' }, o); }
+  var phoneSeq = 0;
+  function reg(o) { phoneSeq++; return Object.assign({ phone: '1360000' + String(10000 + phoneSeq).slice(1), studentNo: '2023001005', realName: '孙七', username: 'sunqi', nickname: '七七', password: '123456', password2: '123456' }, o); }
   check('F3 学号姓名不匹配', (await guest.post('/register', reg({ realName: '张三' }))).text, /学号与姓名不匹配/);
   check('F3 学号不在名单', (await guest.post('/register', reg({ studentNo: '9999999999' }))).text, /学号与姓名不匹配/);
   check('F3 学号已注册', (await guest.post('/register', reg({ studentNo: '2023001001', realName: '张三' }))).text, /该学号已注册/);

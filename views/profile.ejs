@@ -7,6 +7,11 @@
       <input type="text" name="nickname" value="<%= form.nickname || '' %>" maxlength="12" placeholder="1–12 个字">
       <% if (errors.nickname) { %><span class="field-error"><%= errors.nickname %></span><% } %>
     </label>
+    <label>手机号
+      <input type="tel" name="phone" value="<%= form.phone || '' %>" maxlength="13" autocomplete="tel" inputmode="numeric" placeholder="11 位手机号">
+      <span class="hint">登录的同学在你的商品详情和个人主页上可以看到，方便联系</span>
+      <% if (errors.phone) { %><span class="field-error"><%= errors.phone %></span><% } %>
+    </label>
 
     <%# 头像放在表单最后：文件过大时服务器停止读取，前面的昵称仍能保留 %>
     <div class="image-field">

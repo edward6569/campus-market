@@ -23,10 +23,15 @@ function findByStudentNo(studentNo, callback) {
   db.query('SELECT id FROM users WHERE student_no = ?', [studentNo], first(callback));
 }
 
+// F25：同一个手机号只能注册一个账号；exceptId 为修改资料时的本人
+function findByPhone(phone, exceptId, callback) {
+  db.query('SELECT id FROM users WHERE phone = ? AND id <> ?', [phone, exceptId || 0], first(callback));
+}
+
 function create(user, callback) {
   db.query(
-    'INSERT INTO users (student_no, username, password_hash, nickname) VALUES (?, ?, ?, ?)',
-    [user.studentNo, user.username, user.passwordHash, user.nickname],
+    'INSERT INTO users (student_no, username, password_hash, nickname, phone) VALUES (?, ?, ?, ?, ?)',
+    [user.studentNo, user.username, user.passwordHash, user.nickname, user.phone],
     function (err, result) {
       if (err) {
         return callback(err);
@@ -41,11 +46,11 @@ function updatePassword(id, hash, callback) {
   db.query('UPDATE users SET password_hash = ? WHERE id = ?', [hash, id], callback);
 }
 
-// F20 修改资料：只改本人的昵称和头像
-function updateProfile(id, nickname, avatarUrl, callback) {
+// F20 修改资料、F25 手机号：只改本人的昵称、头像和手机号
+function updateProfile(id, nickname, avatarUrl, phone, callback) {
   db.query(
-    'UPDATE users SET nickname = ?, avatar_url = ? WHERE id = ? AND role = 0',
-    [nickname, avatarUrl, id],
+    'UPDATE users SET nickname = ?, avatar_url = ?, phone = ? WHERE id = ? AND role = 0',
+    [nickname, avatarUrl, phone, id],
     function (err, result) {
       callback(err, result ? result.affectedRows : 0);
     }
@@ -53,7 +58,7 @@ function updateProfile(id, nickname, avatarUrl, callback) {
 }
 
 var ADMIN_SELECT =
-  'SELECT u.id, u.student_no, s.real_name, u.username, u.nickname, u.role, u.status, ' +
+  'SELECT u.id, u.student_no, s.real_name, u.username, u.nickname, u.phone, u.role, u.status, ' +
   'u.ban_reason, u.banned_at, u.created_at, ' +
   '(SELECT COUNT(*) FROM items i WHERE i.user_id = u.id) AS item_count ' +
   'FROM users u LEFT JOIN students s ON s.student_no = u.student_no ';
@@ -108,6 +113,7 @@ module.exports = {
   findById: findById,
   findByUsername: findByUsername,
   findByStudentNo: findByStudentNo,
+  findByPhone: findByPhone,
   create: create,
   search: search,
   findDetailForAdmin: findDetailForAdmin,

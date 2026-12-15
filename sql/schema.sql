@@ -22,6 +22,7 @@ CREATE TABLE users (
   password_hash  CHAR(60)     NOT NULL COMMENT 'bcryptjs 散列',
   nickname       VARCHAR(12)  NOT NULL COMMENT '昵称，可重复；本人可在“修改资料”中修改（F20）',
   avatar_url     VARCHAR(100) NULL     COMMENT '头像地址 /uploads/xxx.png；为空时显示昵称第一个字（F20）',
+  phone          CHAR(11)     NULL     COMMENT '手机号，普通用户注册时必填，登录用户可见（F25）；管理员为空；一个号码只能注册一个账号',
   role           TINYINT      NOT NULL DEFAULT 0 COMMENT '0 普通用户，1 管理员',
   status         TINYINT      NOT NULL DEFAULT 1 COMMENT '1 正常，0 封禁',
   ban_reason     VARCHAR(100) NULL     COMMENT '封禁原因',
@@ -30,6 +31,7 @@ CREATE TABLE users (
   PRIMARY KEY (id),
   UNIQUE KEY uk_users_username (username),
   UNIQUE KEY uk_users_student_no (student_no),
+  UNIQUE KEY uk_users_phone (phone),
   CONSTRAINT fk_users_student FOREIGN KEY (student_no) REFERENCES students (student_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户';
 

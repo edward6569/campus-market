@@ -20,6 +20,15 @@ function isUsername(text) {
   return /^[A-Za-z0-9_]{4,20}$/.test(text);
 }
 
+// F25 手机号：去掉空格和短横线后，1 开头、第二位 3–9 的 11 位数字
+function phone(value) {
+  return str(value).replace(/[\s-]/g, '');
+}
+
+function isPhone(text) {
+  return /^1[3-9][0-9]{9}$/.test(text);
+}
+
 // 0–99999.99，最多两位小数
 function isPrice(text) {
   return /^\d{1,5}(\.\d{1,2})?$/.test(text);
@@ -86,6 +95,8 @@ module.exports = {
   charLen: charLen,
   between: between,
   isUsername: isUsername,
+  phone: phone,
+  isPhone: isPhone,
   isPrice: isPrice,
   toId: toId,
   likeParam: likeParam,

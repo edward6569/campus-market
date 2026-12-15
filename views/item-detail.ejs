@@ -26,6 +26,12 @@
         <a href="/users/<%= item.user_id %>" class="seller-link"><%- include('partials/avatar', { nickname: item.nickname, url: item.seller_avatar, size: 'small' }) %><%= item.nickname %></a>
         <% if (item.seller_verified) { %><span class="verified">已认证</span><% } %>
       </dd>
+      <% if (item.seller_phone) { %>
+      <dt>联系电话</dt>
+      <dd>
+        <% if (currentUser) { %><a class="phone-link" href="tel:<%= item.seller_phone %>"><%= item.seller_phone %></a><% } else { %><a href="/login?next=/items/<%= item.id %>">登录后查看</a><% } %>
+      </dd>
+      <% } %>
       <dt>发布时间</dt><dd><%= timeText(item.created_at) %></dd>
       <dt>浏览 / 想要</dt><dd><%= item.views %> 次浏览 · <%= item.fav_count %> 人想要</dd>
     </dl>

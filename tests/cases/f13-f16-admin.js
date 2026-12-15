@@ -652,7 +652,7 @@ module.exports = {
 
     // T-F16-06 被封禁用户的学号仍被占用，不能重新注册
     before = await ctx.q('SELECT COUNT(*) FROM users');
-    r = await ctx.newClient('reg').post('/register', {
+    r = await ctx.newClient('reg').post('/register', { phone: '13940000001',
       studentNo: '2023001003', realName: '王五', username: 'wangwu_new', nickname: '新五五', password: '123456', password2: '123456'
     });
     ctx.check('T-F16-06', '停留在注册页并提示“该学号已注册”', r.status + ' ' + has(r.text, '该学号已注册'), '200 true');

@@ -157,7 +157,7 @@ module.exports = {
     ctx.check('T-F6-04', '李同学的黄皮书价格显示“免费送”', rowOf(r.text, 2), /免费送/);
 
     // T-F6-05 一件商品都没有时提示并给出去发布入口
-    await ctx.guest.post('/register', {
+    await ctx.guest.post('/register', { phone: '13920000001',
       studentNo: '2023001005', realName: '孙七', username: 'sunqi_f6', nickname: '七七',
       password: '123456', password2: '123456'
     });

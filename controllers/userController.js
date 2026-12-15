@@ -1,4 +1,4 @@
-// 用户模块：F3 注册、F4 登录与退出、F10 个人主页、F20 修改资料、F21 修改密码
+// 用户模块：F3 注册、F4 登录与退出、F10 个人主页、F20 修改资料、F21 修改密码、F25 手机号
 var bcrypt = require('bcryptjs');
 var studentModel = require('../models/studentModel');
 var userModel = require('../models/userModel');
@@ -21,7 +21,8 @@ function register(req, res, next) {
     studentNo: validate.str(req.body.studentNo),
     realName: validate.str(req.body.realName),
     username: validate.str(req.body.username),
-    nickname: validate.str(req.body.nickname)
+    nickname: validate.str(req.body.nickname),
+    phone: validate.phone(req.body.phone)
   };
   // 密码不去空格，原样使用
   var password = typeof req.body.password === 'string' ? req.body.password : '';
@@ -39,6 +40,9 @@ function register(req, res, next) {
   }
   if (!validate.between(form.nickname, 1, 12)) {
     errors.nickname = '昵称需要 1–12 个字';
+  }
+  if (!validate.isPhone(form.phone)) {
+    errors.phone = '请填写 11 位手机号';
   }
   if (password.length < 6 || password.length > 20) {
     errors.password = '密码需要 6–20 位';
@@ -78,30 +82,42 @@ function register(req, res, next) {
           errors.username = '用户名已被注册';
           return fail();
         }
-        bcrypt.hash(password, BCRYPT_ROUNDS, function (err, hash) {
+        userModel.findByPhone(form.phone, 0, function (err, samePhone) {
           if (err) {
             return next(err);
           }
-          userModel.create({
-            studentNo: form.studentNo,
-            username: form.username,
-            passwordHash: hash,
-            nickname: form.nickname
-          }, function (err) {
-            // 两人同时提交时，由唯一约束兜底
-            if (err && err.code === 'ER_DUP_ENTRY') {
-              if (err.message.indexOf('student_no') !== -1) {
-                errors.studentNo = '该学号已注册';
-              } else {
-                errors.username = '用户名已被注册';
-              }
-              return fail();
-            }
+          if (samePhone) {
+            errors.phone = '该手机号已被注册';
+            return fail();
+          }
+          bcrypt.hash(password, BCRYPT_ROUNDS, function (err, hash) {
             if (err) {
               return next(err);
             }
-            req.flash('success', '注册成功，请登录');
-            res.redirect('/login');
+            userModel.create({
+              studentNo: form.studentNo,
+              username: form.username,
+              passwordHash: hash,
+              nickname: form.nickname,
+              phone: form.phone
+            }, function (err) {
+              // 两人同时提交时，由唯一约束兜底
+              if (err && err.code === 'ER_DUP_ENTRY') {
+                if (err.message.indexOf('student_no') !== -1) {
+                  errors.studentNo = '该学号已注册';
+                } else if (err.message.indexOf('phone') !== -1) {
+                  errors.phone = '该手机号已被注册';
+                } else {
+                  errors.username = '用户名已被注册';
+                }
+                return fail();
+              }
+              if (err) {
+                return next(err);
+              }
+              req.flash('success', '注册成功，请登录');
+              res.redirect('/login');
+            });
           });
         });
       });
@@ -275,17 +291,21 @@ function renderProfile(res, form, errors, status) {
 }
 
 function showProfile(req, res) {
-  renderProfile(res, { nickname: req.user.nickname }, {});
+  renderProfile(res, { nickname: req.user.nickname, phone: req.user.phone || '' }, {});
 }
 
 function updateProfile(req, res, next) {
   var form = {
     nickname: validate.str(req.body.nickname),
+    phone: validate.phone(req.body.phone),
     removeAvatar: req.body.removeAvatar === '1'
   };
   var errors = {};
   if (!validate.between(form.nickname, 1, 12)) {
     errors.nickname = '昵称需要 1–12 个字';
+  }
+  if (!validate.isPhone(form.phone)) {
+    errors.phone = '请填写 11 位手机号';
   }
   upload.check(req, errors);
   if (req.file && !errors.image && validate.hasErrors(errors)) {
@@ -295,12 +315,24 @@ function updateProfile(req, res, next) {
     return renderProfile(res, form, errors, 400);
   }
   var oldAvatar = req.user.avatar_url;
+  function phoneTaken() {
+    errors.phone = '该手机号已被其他账号使用';
+    if (req.file) {
+      errors.image = '表单其他内容有误，请重新选择头像';
+    }
+    renderProfile(res, form, errors, 400);
+  }
   function saved(err, newUrl) {
     if (err) {
       return next(err);
     }
     var avatarUrl = newUrl || (form.removeAvatar ? null : oldAvatar);
-    userModel.updateProfile(req.user.id, form.nickname, avatarUrl, function (err) {
+    userModel.updateProfile(req.user.id, form.nickname, avatarUrl, form.phone, function (err) {
+      // 两人同时改成同一个号码时，由唯一约束兜底
+      if (err && err.code === 'ER_DUP_ENTRY') {
+        upload.remove(newUrl);
+        return phoneTaken();
+      }
       if (err) {
         upload.remove(newUrl);
         return next(err);
@@ -312,10 +344,18 @@ function updateProfile(req, res, next) {
       res.redirect('/users/' + req.user.id);
     });
   }
-  if (req.file) {
-    return upload.save(req.file, saved);
-  }
-  saved(null, null);
+  userModel.findByPhone(form.phone, req.user.id, function (err, other) {
+    if (err) {
+      return next(err);
+    }
+    if (other) {
+      return phoneTaken();
+    }
+    if (req.file) {
+      return upload.save(req.file, saved);
+    }
+    saved(null, null);
+  });
 }
 
 module.exports = {

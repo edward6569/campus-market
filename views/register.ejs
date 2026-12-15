@@ -20,6 +20,10 @@
       <input type="text" name="nickname" value="<%= form.nickname || '' %>" maxlength="12" placeholder="1–12 个字，显示给其他同学">
       <% if (errors.nickname) { %><span class="field-error"><%= errors.nickname %></span><% } %>
     </label>
+    <label>手机号
+      <input type="tel" name="phone" value="<%= form.phone || '' %>" maxlength="13" autocomplete="tel" inputmode="numeric" placeholder="11 位手机号，登录的同学可以看到，方便联系">
+      <% if (errors.phone) { %><span class="field-error"><%= errors.phone %></span><% } %>
+    </label>
     <label>密码
       <input type="password" name="password" maxlength="20" autocomplete="new-password" placeholder="6–20 位">
       <% if (errors.password) { %><span class="field-error"><%= errors.password %></span><% } %>

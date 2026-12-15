@@ -510,17 +510,17 @@ module.exports = {
     ctx.check('T-NF2-04', 'categories 表共 9 条', await ctx.q('SELECT COUNT(*) FROM categories'), '9');
 
     // T-NF2-05 异常：注册表单提交 SQL 注入载荷
-    r = await ctx.newClient().post('/register', {
+    r = await ctx.newClient().post('/register', { phone: '13970000001',
       studentNo: "1' OR '1'='1", realName: '孙七', username: 'sunqi_nf2', nickname: '孙七', password: '123456', password2: '123456'
     });
     ctx.check('T-NF2-05', '学号注入：状态码', r.status, 200);
     ctx.check('T-NF2-05', '学号注入：提示学号与姓名不匹配', r.text, /学号与姓名不匹配/);
-    r = await ctx.newClient().post('/register', {
+    r = await ctx.newClient().post('/register', { phone: '13970000002',
       studentNo: '2023001005', realName: '孙七', username: "a' OR '1'='1", nickname: '孙七', password: '123456', password2: '123456'
     });
     ctx.check('T-NF2-05', '用户名注入：提示用户名格式', r.text, /用户名需要 4–20 位/);
     ctx.check('T-NF2-05', '以上两次都没有新增用户', await ctx.q('SELECT COUNT(*) FROM users'), '5');
-    r = await ctx.newClient().post('/register', {
+    r = await ctx.newClient().post('/register', { phone: '13970000003',
       studentNo: '2023001005', realName: '孙七', username: 'sunqi_nf2', nickname: "' OR 1=1 --", password: '123456', password2: '123456'
     });
     ctx.check('T-NF2-05', '昵称为注入载荷的合法注册', r.line, '302 /login');
@@ -733,7 +733,7 @@ module.exports = {
 
     // T-NF6-01 正常：操作成功后显示中文提示
     c = ctx.newClient();
-    r = await c.post('/register', {
+    r = await c.post('/register', { phone: '13970000004',
       studentNo: '2023001006', realName: '周八', username: 'zhouba_nf6', nickname: '小周', password: '123456', password2: '123456'
     });
     ctx.check('T-NF6-01', '注册成功跳到登录页', r.line, '302 /login');
@@ -746,7 +746,7 @@ module.exports = {
 
     // T-NF6-02 异常：注册失败时中文提示，保留除密码外的内容
     before = await ctx.q('SELECT COUNT(*) FROM users');
-    r = await ctx.newClient().post('/register', {
+    r = await ctx.newClient().post('/register', { phone: '13970000005',
       studentNo: '2023001008', realName: '郑十', username: 'ab', nickname: '小郑', password: 'pw654321', password2: 'pw654321'
     });
     ctx.check('T-NF6-02', '用户名太短：状态码', r.status, 200);
@@ -756,12 +756,12 @@ module.exports = {
     ctx.check('T-NF6-02', '保留用户名', r.text, /value="ab"/);
     ctx.check('T-NF6-02', '保留昵称', r.text, /value="小郑"/);
     ctx.check('T-NF6-02', '不回显密码', /pw654321/.test(r.text), false);
-    r = await ctx.newClient().post('/register', {
+    r = await ctx.newClient().post('/register', { phone: '13970000006',
       studentNo: '2023001008', realName: '郑十', username: 'zhengshi', nickname: '小郑', password: 'pw654321', password2: 'pw000000'
     });
     ctx.check('T-NF6-02', '提示“两次输入的密码不一致”', r.text, /两次输入的密码不一致/);
     ctx.check('T-NF6-02', '密码不一致时也保留用户名', r.text, /value="zhengshi"/);
-    r = await ctx.newClient().post('/register', {
+    r = await ctx.newClient().post('/register', { phone: '13970000007',
       studentNo: '2023001008', realName: '张三', username: 'zhengshi', nickname: '小郑', password: 'pw654321', password2: 'pw654321'
     });
     ctx.check('T-NF6-02', '提示“学号与姓名不匹配”', r.text, /学号与姓名不匹配，只有本校在校学生可以注册/);
@@ -1244,7 +1244,7 @@ module.exports = {
 
     // T-R11-01 正常：登录后 session cookie 换新，旧 cookie 失效；退出后 cookie 失效
     c = ctx.newClient();
-    r = await c.post('/register', {
+    r = await c.post('/register', { phone: '13970000008',
       studentNo: '2023001007', realName: '吴九', username: 'wujiu_r11', nickname: '吴九', password: '123456', password2: '123456'
     });
     ctx.check('T-R11-01', '注册成功（游客拿到一个带提示的 session）', r.line, '302 /login');

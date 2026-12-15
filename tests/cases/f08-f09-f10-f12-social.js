@@ -659,7 +659,7 @@ module.exports = {
     check('T-F12-21', '卖家未读数加 1', await ctx.q('SELECT seller_unread FROM conversations WHERE id = 1'), String(sellerUnread + 1));
     page = await follow(B, r);
     check('T-F12-21', '新消息显示在对话页', page.text, /卖掉了吗/);
-    await ctx.guest.post('/register', {
+    await ctx.guest.post('/register', { phone: '13930000001',
       studentNo: '2023001005', realName: '孙七', username: 'sunqi_f12', nickname: '七七',
       password: '123456', password2: '123456'
     });
