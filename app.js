@@ -43,6 +43,7 @@ app.use('/', require('./routes/index'));
 app.use('/', require('./routes/users'));
 app.use('/', require('./routes/items'));
 app.use('/', require('./routes/chats'));
+app.use('/', require('./routes/orders'));
 app.use('/admin', require('./routes/admin'));
 
 // 404（NF7）
@@ -62,6 +63,7 @@ app.use(function (err, req, res, next) {
   res.locals.currentPath = res.locals.currentPath || '';
   res.locals.pendingReports = res.locals.pendingReports || 0;
   res.locals.pendingResets = res.locals.pendingResets || 0;
+  res.locals.orderReminders = res.locals.orderReminders || { selling: 0, buying: 0 };
   if (err instanceof URIError || err.status === 400 || err.status === 404) {
     return res.status(404).render('404');
   }

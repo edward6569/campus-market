@@ -1,5 +1,6 @@
 // 商品（F1、F2、F5、F6、F7、F10、F11、F15）
 var db = require('../config/db');
+var orderModel = require('./orderModel');
 
 // 每件商品最多的图片张数（与 utils/upload.js 一致）
 var MAX_IMAGES = 9;
@@ -222,12 +223,27 @@ function update(id, userId, data, removeIds, newUrls, callback) {
 }
 
 // F7：状态流转，条件里同时带 user_id 和原状态
+// 商品不再在售（标记已售出、下架）时，在同一事务里关闭它所有待确认的购买请求（F26）
+var CLOSE_REASON = { 2: '卖家已将商品标记为已售出', 3: '卖家已下架商品' };
+
 function changeStatus(id, userId, fromStatus, toStatus, callback) {
-  db.query(
-    'UPDATE items SET status = ? WHERE id = ? AND user_id = ? AND status = ?',
-    [toStatus, id, userId, fromStatus],
-    affected(callback)
-  );
+  db.withTransaction(function (conn, done) {
+    conn.query(
+      'UPDATE items SET status = ? WHERE id = ? AND user_id = ? AND status = ?',
+      [toStatus, id, userId, fromStatus],
+      function (err, result) {
+        if (err) {
+          return done(err);
+        }
+        if (result.affectedRows === 0 || !CLOSE_REASON[toStatus]) {
+          return done(null, result.affectedRows);
+        }
+        orderModel.closePending(conn, id, CLOSE_REASON[toStatus], function (err) {
+          done(err, result.affectedRows);
+        });
+      }
+    );
+  }, callback);
 }
 
 function addView(id, callback) {
@@ -235,11 +251,22 @@ function addView(id, callback) {
 }
 
 // F15：违规下架（在售或已下架的商品才可以）；在事务连接 conn 上执行
+// 同时关闭这件商品待确认的购买请求（F26）
 function takedown(conn, id, reason, callback) {
   conn.query(
     'UPDATE items SET status = 4, takedown_reason = ? WHERE id = ? AND status IN (1, 3)',
     [reason, id],
-    affected(callback)
+    function (err, result) {
+      if (err) {
+        return callback(err);
+      }
+      if (result.affectedRows === 0) {
+        return callback(null, 0);
+      }
+      orderModel.closePending(conn, id, '商品已被违规下架', function (err) {
+        callback(err, result.affectedRows);
+      });
+    }
   );
 }
 

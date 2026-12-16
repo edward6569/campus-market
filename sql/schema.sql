@@ -220,3 +220,46 @@ CREATE TABLE captchas (
   PRIMARY KEY (session_id, scene),
   KEY idx_captchas_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='图形验证码';
+
+-- 交易（F26）：买家提交购买请求，卖家同意后成交，商品自动变为已售出；线下当面付款，系统不经手钱款
+-- pending_buyer 只在“待确认”时等于 buyer_id，配合唯一键保证同一买家对同一件商品只有一条待确认的请求
+CREATE TABLE orders (
+  id            INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+  item_id       INT UNSIGNED  NOT NULL,
+  buyer_id      INT UNSIGNED  NOT NULL COMMENT '买家',
+  seller_id     INT UNSIGNED  NOT NULL COMMENT '卖家（下单时商品的发布人）',
+  price         DECIMAL(7,2)  NOT NULL COMMENT '下单时的价格',
+  note          VARCHAR(100)  NULL     COMMENT '买家留言，如约定的时间地点',
+  status        TINYINT       NOT NULL DEFAULT 0 COMMENT '0 待确认，1 已成交，2 卖家拒绝，3 买家取消，4 已关闭',
+  close_reason  VARCHAR(50)   NULL     COMMENT '已关闭的原因，如“商品已卖给其他买家”',
+  buyer_unread  TINYINT       NOT NULL DEFAULT 0 COMMENT '1 表示状态变化后买家还没查看（交易提醒）',
+  pending_buyer INT UNSIGNED  AS (IF(status = 0, buyer_id, NULL)) STORED,
+  handled_at    DATETIME      NULL     COMMENT '成交、拒绝、取消或关闭的时间',
+  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_orders_pending (item_id, pending_buyer),
+  KEY idx_orders_buyer (buyer_id, created_at),
+  KEY idx_orders_seller (seller_id, status),
+  CONSTRAINT fk_orders_item FOREIGN KEY (item_id) REFERENCES items (id),
+  CONSTRAINT fk_orders_buyer FOREIGN KEY (buyer_id) REFERENCES users (id),
+  CONSTRAINT fk_orders_seller FOREIGN KEY (seller_id) REFERENCES users (id),
+  CONSTRAINT ck_orders_status CHECK (status BETWEEN 0 AND 4)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='交易';
+
+-- 交易评价（F27）：成交后买卖双方各评价对方一次
+CREATE TABLE reviews (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  order_id     INT UNSIGNED NOT NULL,
+  reviewer_id  INT UNSIGNED NOT NULL COMMENT '评价人',
+  reviewee_id  INT UNSIGNED NOT NULL COMMENT '被评价人',
+  rating       TINYINT      NOT NULL COMMENT '1-5 分',
+  content      VARCHAR(200) NULL     COMMENT '评价内容，0-200 字',
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_reviews_once (order_id, reviewer_id),
+  KEY idx_reviews_reviewee (reviewee_id, created_at),
+  CONSTRAINT fk_reviews_order FOREIGN KEY (order_id) REFERENCES orders (id),
+  CONSTRAINT fk_reviews_reviewer FOREIGN KEY (reviewer_id) REFERENCES users (id),
+  CONSTRAINT fk_reviews_reviewee FOREIGN KEY (reviewee_id) REFERENCES users (id),
+  CONSTRAINT ck_reviews_rating CHECK (rating BETWEEN 1 AND 5)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='交易评价';

@@ -553,7 +553,7 @@ module.exports = {
     ctx.check('T-NF2-07', 'private_messages 原样保存', await ctx.q('SELECT content FROM private_messages WHERE conversation_id = 1 ORDER BY id DESC LIMIT 1'), pmPayload);
     ctx.check('T-NF2-07', '管理员仍只有 1 个，lisi 仍是普通用户', await ctx.q('SELECT (SELECT COUNT(*) FROM users WHERE role = 1), (SELECT role FROM users WHERE id = 3)'), '1\t0');
 
-    // T-NF2-08 异常：路径参数中的注入载荷，最后确认 11 张表都在
+    // T-NF2-08 异常：路径参数中的注入载荷，最后确认 15 张表都在
     r = await ctx.newClient().get('/items/' + encodeURIComponent('1 OR 1=1'));
     ctx.check('T-NF2-08', '/items/1 OR 1=1 返回 404', r.status, 404);
     r = await ctx.newClient().get('/items/1;DROP%20TABLE%20items');
@@ -563,7 +563,7 @@ module.exports = {
     r = await ctx.admin.post('/admin/users/' + encodeURIComponent('3 OR 1=1') + '/ban', { reason: '注入测试封禁' });
     ctx.check('T-NF2-08', '/admin/users/3 OR 1=1/ban 返回 404', r.status, 404);
     ctx.check('T-NF2-08', '没有任何普通用户被新封禁（只有 zhaoliu）', await ctx.q('SELECT GROUP_CONCAT(id) FROM users WHERE status = 0'), '5');
-    ctx.check('T-NF2-08', '数据库 13 张表都在（含 F22 的 reports、F24 的 password_resets、V1.9 的 item_images、captchas）', (await ctx.rows('SHOW TABLES')).length, 13);
+    ctx.check('T-NF2-08', '数据库 15 张表都在（含 F22 的 reports、F24 的 password_resets、V1.9 的 item_images、captchas，F26、F27 的 orders、reviews）', (await ctx.rows('SHOW TABLES')).length, 15);
 
     // ================= NF3 归属校验（汇总） =================
 
@@ -967,7 +967,7 @@ module.exports = {
         await evalJs(page, "document.querySelector('.nav-toggle-label').click(); true");
         lay = await callInPage(page, pageLayout);
         ctx.check('T-NF8-05', '点“菜单”后导航展开', lay.navDisplay, 'flex');
-        ctx.check('T-NF8-05', '展开后显示首页、发布闲置、我的发布、我的想要、私信、昵称', lay.navLinks, /首页,发布闲置,我的发布,我的想要,私信\d*,小张学长/);
+        ctx.check('T-NF8-05', '展开后显示首页、发布闲置、我的发布、我的想要、交易、私信、昵称', lay.navLinks, /首页,发布闲置,我的发布,我的想要,交易\d*,私信\d*,小张学长/);
         ctx.check('T-NF8-05', '展开后仍没有横向滚动', lay.scrollWidth <= lay.innerWidth, true);
         await actAndWait(page, "Array.prototype.slice.call(document.querySelectorAll('.nav a')).filter(function (a) { return a.textContent.trim() === '我的发布'; })[0].click(); true");
         lay = await callInPage(page, pageLayout);
@@ -995,7 +995,7 @@ module.exports = {
         ctx.check('T-NF8-07', '商品卡片一行四个', lay.perRow, 4);
         ctx.check('T-NF8-07', '导航直接横向显示', lay.navDisplay, 'flex');
         ctx.check('T-NF8-07', '隐藏“菜单”按钮', lay.labelDisplay, 'none');
-        ctx.check('T-NF8-07', '导航链接可见', lay.navLinks, /首页,发布闲置,我的发布,我的想要,私信\d*,小张学长/);
+        ctx.check('T-NF8-07', '导航链接可见', lay.navLinks, /首页,发布闲置,我的发布,我的想要,交易\d*,私信\d*,小张学长/);
         ctx.check('T-NF8-07', '没有横向滚动', lay.scrollWidth <= lay.innerWidth, true);
         lay = await layoutOf(page, '/users/2');
         ctx.check('T-NF8-07', '个人主页商品一行四个', lay.perRow, 4);

@@ -39,7 +39,17 @@ var REPORT_STATUS_TEXT = {
   2: '已驳回'
 };
 
+// F26 交易状态
+var ORDER_STATUS_TEXT = {
+  0: '待卖家确认',
+  1: '已成交',
+  2: '卖家已拒绝',
+  3: '买家已取消',
+  4: '已关闭'
+};
+
 module.exports = {
+  ORDER_STATUS_TEXT: ORDER_STATUS_TEXT,
   REPORT_REASONS: REPORT_REASONS,
   REPORT_STATUS_TEXT: REPORT_STATUS_TEXT,
   ITEM_STATUS: ITEM_STATUS,

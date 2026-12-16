@@ -3,6 +3,7 @@ var userModel = require('../models/userModel');
 var chatModel = require('../models/chatModel');
 var reportModel = require('../models/reportModel');
 var resetModel = require('../models/passwordResetModel');
+var orderModel = require('../models/orderModel');
 var crypto = require('crypto');
 var CONSTANTS = require('../utils/constants');
 
@@ -30,6 +31,7 @@ function loadUser(req, res, next) {
   res.locals.unreadCount = 0;
   res.locals.pendingReports = 0;
   res.locals.pendingResets = 0;
+  res.locals.orderReminders = { selling: 0, buying: 0 };
   if (!req.session.userId) {
     return next();
   }
@@ -60,7 +62,14 @@ function loadUser(req, res, next) {
       }
       res.locals.unreadCount = n;
       if (user.role !== CONSTANTS.ROLE.ADMIN) {
-        return next();
+        // 交易提醒（F26）：作为卖家待处理的请求、作为买家有变化未查看的交易
+        return orderModel.countReminders(user.id, function (err, reminders) {
+          if (err) {
+            return next(err);
+          }
+          res.locals.orderReminders = reminders;
+          next();
+        });
       }
       // 管理员：后台导航显示待处理的举报数（F22）
       reportModel.countPending(function (err, pending) {

@@ -1,0 +1,99 @@
+<%- include('partials/header') %>
+<%
+  var bought = tab === 'bought';
+  var stars = function (n) { return '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n); };
+  var stateText = function (o) {
+    if (o.status === 0) { return bought ? '等待卖家确认' : '待你确认'; }
+    if (o.status === 1) { return '已成交'; }
+    if (o.status === 2) { return bought ? '卖家已拒绝' : '已拒绝'; }
+    if (o.status === 3) { return bought ? '已取消' : '买家已取消'; }
+    return '已关闭' + (o.close_reason ? '：' + o.close_reason : '');
+  };
+%>
+
+<div class="page-head">
+  <h1>我的交易</h1>
+</div>
+
+<nav class="tabs">
+  <a href="/orders/bought" class="tab<%= bought ? ' active' : '' %>">我买到的<% if (orderReminders.buying > 0) { %><span class="badge"><%= orderReminders.buying %></span><% } %></a>
+  <a href="/orders/sold" class="tab<%= bought ? '' : ' active' %>">我卖出的<% if (orderReminders.selling > 0) { %><span class="badge"><%= orderReminders.selling %></span><% } %></a>
+</nav>
+
+<p class="muted tabs-tip">
+  <% if (bought) { %>在商品详情页点“我要买”提交购买请求，卖家同意后即成交。平台不经手钱款，请当面验货付款。<% } else { %>同意一个购买请求后，商品自动标记为已售出，同一商品其他的请求自动关闭。<% } %>
+</p>
+
+<% if (orders.length === 0) { %>
+  <div class="empty"><%= bought ? '还没有买过东西，去首页逛逛吧' : '还没有人提交购买请求' %></div>
+<% } else { %>
+  <ul class="row-list">
+    <% orders.forEach(function (o) { %>
+      <%
+        var otherId = bought ? o.seller_id : o.buyer_id;
+        var otherName = bought ? o.seller_nickname : o.buyer_nickname;
+        var otherPhone = bought ? o.seller_phone : o.buyer_phone;
+      %>
+      <li class="row-item order-row<%= bought && o.buyer_unread ? ' order-new' : '' %>" id="order-<%= o.id %>">
+        <a href="/items/<%= o.item_id %>" class="row-thumb">
+          <img src="<%= imageSrc(o.image_url) %>" alt="" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+        </a>
+        <div class="row-main">
+          <a href="/items/<%= o.item_id %>" class="row-title"><%= o.title %></a>
+          <div>
+            <span class="price <%= Number(o.price) === 0 ? 'free' : '' %>"><%= priceText(o.price) %></span>
+            <span class="order-status order-status-<%= o.status %>"><%= stateText(o) %></span>
+            <% if (bought && o.buyer_unread) { %><span class="tag tag-new">新</span><% } %>
+          </div>
+          <div class="muted">
+            <%= bought ? '卖家' : '买家' %>：<a href="/users/<%= otherId %>"><%= otherName %></a>
+            <% if ((o.status === 0 || o.status === 1) && otherPhone) { %> · 电话 <a class="phone-link" href="tel:<%= otherPhone %>"><%= otherPhone %></a><% } %>
+            · 提交于 <%= timeText(o.created_at) %>
+          </div>
+          <% if (o.note) { %><div class="order-note">买家留言：<%= o.note %></div><% } %>
+          <% if (o.status === 1) { %>
+            <div class="order-review">
+              <% if (o.their_rating) { %>
+                <div><span class="muted"><%= bought ? '卖家' : '买家' %>的评价：</span><span class="stars"><%= stars(o.their_rating) %></span> <%= o.their_review || '' %></div>
+              <% } %>
+              <% if (o.my_rating) { %>
+                <div><span class="muted">我的评价：</span><span class="stars"><%= stars(o.my_rating) %></span> <%= o.my_review || '' %></div>
+              <% } else { %>
+                <form method="post" action="/orders/<%= o.id %>/review" class="review-form">
+                  <select name="rating" required aria-label="评分">
+                    <option value="">评分</option>
+                    <option value="5">5 分 很满意</option>
+                    <option value="4">4 分 满意</option>
+                    <option value="3">3 分 一般</option>
+                    <option value="2">2 分 不满意</option>
+                    <option value="1">1 分 很不满意</option>
+                  </select>
+                  <input type="text" name="content" maxlength="200" placeholder="评价<%= bought ? '卖家' : '买家' %>（选填，200 字以内）">
+                  <button type="submit" class="btn btn-small btn-primary">提交评价</button>
+                </form>
+              <% } %>
+            </div>
+          <% } %>
+        </div>
+        <% if (o.status === 0) { %>
+          <div class="row-actions">
+            <% if (bought) { %>
+              <form method="post" action="/orders/<%= o.id %>/cancel" class="inline-form">
+                <button type="submit" class="btn btn-small">取消请求</button>
+              </form>
+            <% } else { %>
+              <form method="post" action="/orders/<%= o.id %>/accept" class="inline-form">
+                <button type="submit" class="btn btn-small btn-primary">同意成交</button>
+              </form>
+              <form method="post" action="/orders/<%= o.id %>/reject" class="inline-form">
+                <button type="submit" class="btn btn-small">拒绝</button>
+              </form>
+            <% } %>
+          </div>
+        <% } %>
+      </li>
+    <% }); %>
+  </ul>
+<% } %>
+
+<%- include('partials/footer') %>

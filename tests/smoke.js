@@ -336,6 +336,23 @@ async function q(sql, params) {
   check('NF10 封禁解封记录', await q("SELECT COUNT(*) FROM admin_logs WHERE target_type='user' AND target_id=3"), '2');
 
   // ---------- NF8 ----------
+  // ---------- F26 交易 + F27 评价 ----------
+  var tradeItem = await q('SELECT id FROM items WHERE user_id=4 AND status=1 ORDER BY id LIMIT 1');
+  var W = new Client();
+  await W.login('wangwu');
+  check('F26 详情页有我要买', (await A.get('/items/' + tradeItem)).text, /id="buy-open">我要买</);
+  check('F26 提交购买请求', (await A.post('/items/' + tradeItem + '/buy', { note: '冒烟测试留言' })).line, '302 /items/' + tradeItem);
+  check('F26 重复提交不写库', ((await A.post('/items/' + tradeItem + '/buy', {})).status === 302) &&
+    (await q('SELECT COUNT(*) FROM orders WHERE item_id=? AND status=0', [tradeItem])) === '1', true);
+  check('F26 卖家导航提醒', (await W.get('/')).text, /href="\/orders"[^>]*>交易<span class="badge">1<\/span>/);
+  var tradeOrder = await q('SELECT id FROM orders WHERE item_id=? AND status=0', [tradeItem]);
+  check('F26 非卖家同意 403', (await A.post('/orders/' + tradeOrder + '/accept', {})).status, 403);
+  check('F26 卖家同意', (await W.post('/orders/' + tradeOrder + '/accept', {})).line, '302 /orders/sold');
+  check('F26 成交后商品已售出', await q('SELECT status FROM items WHERE id=?', [tradeItem]), '2');
+  check('F26 我买到的显示已成交', (await A.get('/orders/bought')).text, /order-status-1">已成交</);
+  check('F27 评价', (await A.post('/orders/' + tradeOrder + '/review', { rating: '5', content: '冒烟测试评价' })).line, '302 /orders/bought');
+  check('F27 主页显示评价', (await guest.get('/users/4')).text, /冒烟测试评价/);
+
   check('NF8 viewport', (await guest.get('/')).text, /name="viewport"/);
   check('NF8 媒体查询', (await guest.get('/css/style.css')).text, /min-width: 768px/);
   check('静态默认图', (await guest.get('/img/default-item.svg')).status, 200);

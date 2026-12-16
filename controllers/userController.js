@@ -3,6 +3,7 @@ var bcrypt = require('bcryptjs');
 var studentModel = require('../models/studentModel');
 var userModel = require('../models/userModel');
 var captchaModel = require('../models/captchaModel');
+var reviewModel = require('../models/reviewModel');
 var itemModel = require('../models/itemModel');
 var validate = require('../utils/validate');
 var auth = require('../middlewares/auth');
@@ -253,7 +254,7 @@ function home(req, res, next) {
     }
     var banned = user.status === CONSTANTS.USER_STATUS.BANNED;
     if (banned && !auth.isAdmin(req.user)) {
-      return res.render('user-home', { title: user.nickname, profile: user, banned: true, items: [], soldCount: 0 });
+      return res.render('user-home', { title: user.nickname, profile: user, banned: true, items: [], soldCount: 0, reviews: null });
     }
     // 管理员查看被封禁用户时，仍显示其在售商品（M1 F10“除管理员外”；M4 T-F10-06）
     var listItems = banned ? itemModel.listOnSaleByUser : itemModel.listPublicByUser;
@@ -265,12 +266,19 @@ function home(req, res, next) {
         if (err) {
           return next(err);
         }
-        res.render('user-home', {
-          title: user.nickname,
-          profile: user,
-          banned: banned,
-          items: items,
-          soldCount: soldCount
+        // 收到的交易评价（F27）
+        reviewModel.summaryFor(user.id, function (err, reviews) {
+          if (err) {
+            return next(err);
+          }
+          res.render('user-home', {
+            title: user.nickname,
+            profile: user,
+            banned: banned,
+            items: items,
+            soldCount: soldCount,
+            reviews: reviews
+          });
         });
       });
     });

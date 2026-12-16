@@ -4,7 +4,7 @@
   <%- include('partials/avatar', { nickname: profile.nickname, url: profile.avatar_url, size: '' }) %>
   <div class="profile-main">
     <h1><%= profile.nickname %> <% if (profile.student_no) { %><span class="verified">已认证</span><% } %></h1>
-    <p class="muted">注册于 <%= timeText(profile.created_at).slice(0, 10) %><% if (!banned || (currentUser && currentUser.role === 1)) { %> · 已卖出 <%= soldCount %> 件<% } %></p>
+    <p class="muted">注册于 <%= timeText(profile.created_at).slice(0, 10) %><% if (!banned || (currentUser && currentUser.role === 1)) { %> · 已卖出 <%= soldCount %> 件<% if (reviews && reviews.total) { %> · 评分 <%= reviews.average.toFixed(1) %>（<%= reviews.total %> 条评价）<% } %><% } %></p>
     <% if (profile.phone && (!banned || (currentUser && currentUser.role === 1))) { %>
       <p class="muted">联系电话：<% if (currentUser) { %><a class="phone-link" href="tel:<%= profile.phone %>"><%= profile.phone %></a><% } else { %><a href="/login?next=/users/<%= profile.id %>">登录后查看</a><% } %></p>
     <% } %>
@@ -32,6 +32,25 @@
       <% }); %>
     </div>
   <% } %>
+<% } %>
+
+<% if (reviews) { %>
+  <section class="panel" id="reviews">
+    <h2>收到的评价（<%= reviews.total %>）</h2>
+    <% if (reviews.total === 0) { %>
+      <p class="muted">还没有收到评价</p>
+    <% } else { %>
+      <div class="review-summary"><span class="score"><%= reviews.average.toFixed(1) %></span><span class="muted">平均分（满分 5 分）</span></div>
+      <ul class="review-list">
+        <% reviews.list.forEach(function (r) { %>
+          <li>
+            <div><span class="stars"><%= '★★★★★'.slice(0, r.rating) + '☆☆☆☆☆'.slice(0, 5 - r.rating) %></span> <%= r.content || '（没有填写评价内容）' %></div>
+            <div class="muted"><a href="/users/<%= r.reviewer_id %>"><%= r.reviewer_nickname %></a>（<%= r.from_buyer ? '买家' : '卖家' %>）· <%= r.title %> · <%= timeText(r.created_at) %></div>
+          </li>
+        <% }); %>
+      </ul>
+    <% } %>
+  </section>
 <% } %>
 
 <%- include('partials/footer') %>

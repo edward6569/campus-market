@@ -84,3 +84,15 @@ INSERT INTO reports (reporter_id, target_type, target_id, item_id, target_text, 
 -- 忘记密码申请（F24）：五五开的一条待核实申请，演示后台发放重置码
 INSERT INTO password_resets (user_id, note, created_at) VALUES
   (4, '换了新手机，浏览器没保存密码', NOW() - INTERVAL 40 MINUTE);
+
+-- 交易（F26）与评价（F27）：两笔已成交的交易，演示“我买到的”“我卖出的”和个人主页的评价
+-- 订单 1：李同学向五五开买下实验报告册（商品 3），双方已互评
+-- 订单 2：五五开向小张学长买下帆布鞋（商品 10），买家已评价，卖家小张学长还没评价
+INSERT INTO orders (id, item_id, buyer_id, seller_id, price, note, status, handled_at, created_at) VALUES
+  (1, 3, 3, 4, 8.00, '明天中午食堂门口见', 1, NOW() - INTERVAL 3 DAY + INTERVAL 1 HOUR, NOW() - INTERVAL 3 DAY + INTERVAL 30 MINUTE),
+  (2, 10, 4, 2, 50.00, NULL, 1, NOW() - INTERVAL 4 DAY + INTERVAL 2 HOUR, NOW() - INTERVAL 4 DAY + INTERVAL 1 HOUR);
+
+INSERT INTO reviews (order_id, reviewer_id, reviewee_id, rating, content, created_at) VALUES
+  (1, 3, 4, 5, '全新的，和描述一致，卖家很准时。', NOW() - INTERVAL 2 DAY),
+  (1, 4, 3, 5, '买家爽快，沟通顺利。', NOW() - INTERVAL 2 DAY),
+  (2, 4, 2, 4, '鞋子是新的，约时间稍微等了一会儿。', NOW() - INTERVAL 3 DAY);

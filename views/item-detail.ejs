@@ -67,6 +67,9 @@
 
     <div class="actions">
       <% if (isOwner) { %>
+        <% if (pendingOrders > 0) { %>
+          <a class="btn btn-primary" href="/orders/sold"><%= pendingOrders %> 个购买请求待处理</a>
+        <% } %>
         <% if (item.status === 1 || item.status === 3) { %>
           <a class="btn" href="/items/<%= item.id %>/edit">编辑</a>
         <% } %>
@@ -86,6 +89,9 @@
         <% } %>
       <% } else if (onSale) { %>
         <% if (currentUser) { %>
+          <% if (!myOrder || myOrder.status !== 0) { %>
+            <button type="button" class="btn btn-buy" id="buy-open">我要买</button>
+          <% } %>
           <form method="post" action="/items/<%= item.id %>/favorite" class="inline-form">
             <button type="submit" class="btn <%= favorited ? '' : 'btn-primary' %>"><%= favorited ? '取消想要' : '我想要' %></button>
           </form>
@@ -93,6 +99,7 @@
             <button type="submit" class="btn">私信卖家</button>
           </form>
         <% } else { %>
+          <a class="btn btn-buy" href="/login?next=/items/<%= item.id %>">我要买</a>
           <a class="btn btn-primary" href="/login?next=/items/<%= item.id %>">我想要</a>
           <a class="btn" href="/login?next=/items/<%= item.id %>">私信卖家</a>
         <% } %>
@@ -102,6 +109,44 @@
         </form>
       <% } %>
     </div>
+    <% if (myOrder && myOrder.status === 0) { %>
+      <div class="order-box">
+        <p><strong>已提交购买请求，等待卖家确认。</strong>卖家同意后即成交，请与卖家约好时间地点，当面验货付款。</p>
+        <form method="post" action="/orders/<%= myOrder.id %>/cancel" class="inline-form">
+          <input type="hidden" name="back" value="item">
+          <button type="submit" class="btn btn-small">取消购买请求</button>
+        </form>
+        <a class="btn btn-small" href="/orders/bought">查看我买到的</a>
+      </div>
+    <% } else if (myOrder && myOrder.status === 1) { %>
+      <div class="order-box order-box-done">
+        <p><strong>你已买下这件宝贝。</strong>交易完成后可以在“我买到的”里评价卖家。</p>
+        <a class="btn btn-small" href="/orders/bought">去评价</a>
+      </div>
+    <% } else if (onSale && currentUser && !isAdmin && !isOwner) { %>
+      <form method="post" action="/items/<%= item.id %>/buy" class="order-box buy-form" id="buy-form">
+        <p><strong>向卖家提交购买请求</strong>：卖家同意后即成交，商品自动标记为已售出。平台不经手钱款，请当面验货付款。</p>
+        <input type="text" name="note" maxlength="100" placeholder="给卖家留言（选填），如：明天中午食堂门口见">
+        <div class="buy-actions">
+          <button type="submit" class="btn btn-buy">提交购买请求</button>
+          <button type="button" class="btn" id="buy-close">再想想</button>
+        </div>
+      </form>
+      <script>
+        (function () {
+          // 有脚本时先收起，点“我要买”再展开；没有脚本时表单一直显示
+          var form = document.getElementById('buy-form');
+          form.hidden = true;
+          document.getElementById('buy-open').addEventListener('click', function () {
+            form.hidden = false;
+            form.querySelector('input[name=note]').focus();
+          });
+          document.getElementById('buy-close').addEventListener('click', function () {
+            form.hidden = true;
+          });
+        })();
+      </script>
+    <% } %>
     <% if (currentUser && !isAdmin && !isOwner) { %>
       <%- include('partials/report-form', { action: '/items/' + item.id + '/report', label: '举报这件商品' }) %>
     <% } %>
