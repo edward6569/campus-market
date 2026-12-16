@@ -8,6 +8,8 @@ var mysql = require(path.join(ROOT, 'node_modules', 'mysql2', 'promise'));
 var B = 'http://localhost:3000';
 var pass = 0, fail = 0, failures = [];
 var db;
+// 会话 id：cookie 为 connect.sid=s:会话id.签名
+function sid(cookie) { return decodeURIComponent((cookie || '').split('=')[1] || '').slice(2).split('.')[0]; }
 
 function check(name, actual, expected) {
   var ok = expected instanceof RegExp ? expected.test(String(actual)) : String(actual) === String(expected);
@@ -29,17 +31,27 @@ Client.prototype.req = async function (method, url, form) {
   return { status: r.status, location: r.headers.get('location') || '', text: text, line: r.status + ' ' + (r.headers.get('location') || '') };
 };
 Client.prototype.get = function (u) { return this.req('GET', u); };
-// 带文件的表单（发布、编辑时选择图片）
-Client.prototype.upload = async function (url, fields, file) {
+// 带文件的表单（发布、编辑时选择图片，可一次多张）
+Client.prototype.upload = async function (url, fields, files) {
   var fd = new FormData();
   Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
-  if (file) fd.append('image', new Blob([file.buf], { type: file.type }), file.name);
+  [].concat(files || []).forEach(function (file) { fd.append('images', new Blob([file.buf], { type: file.type }), file.name); });
   var r = await fetch(B + url, { method: 'POST', redirect: 'manual', headers: { cookie: this.cookie }, body: fd });
   var text = await r.text();
   return { status: r.status, location: r.headers.get('location') || '', text: text, line: r.status + ' ' + (r.headers.get('location') || '') };
 };
 var PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-Client.prototype.post = function (u, f) { return this.req('POST', u, f || {}); };
+// 登录、注册没有写 captcha 时，先打开验证码图片，再从数据库读出本会话的验证码填上
+Client.prototype.captcha = async function (scene) {
+  await this.get('/captcha/' + scene);
+  return q('SELECT code FROM captchas WHERE session_id=? AND scene=?', [sid(this.cookie), scene]);
+};
+Client.prototype.post = async function (u, f) {
+  f = f || {};
+  var scene = u === '/login' ? 'login' : u === '/register' ? 'register' : null;
+  if (scene && !('captcha' in f)) f = Object.assign({ captcha: await this.captcha(scene) }, f);
+  return this.req('POST', u, f);
+};
 Client.prototype.login = async function (u) { return this.post('/login', { username: u, password: '123456' }); };
 
 async function q(sql, params) {
@@ -81,12 +93,16 @@ async function q(sql, params) {
 
   // ---------- F3 ----------
   var phoneSeq = 0;
-  function reg(o) { phoneSeq++; return Object.assign({ phone: '1360000' + String(10000 + phoneSeq).slice(1), studentNo: '2023001005', realName: '孙七', username: 'sunqi', nickname: '七七', password: '123456', password2: '123456' }, o); }
+  function reg(o) { phoneSeq++; return Object.assign({ phone: '1360000' + String(10000 + phoneSeq).slice(1), studentNo: '2023001005', realName: '孙七', username: 'sunqi', nickname: '七七', password: 'Sunqi2023', password2: 'Sunqi2023' }, o); }
   check('F3 学号姓名不匹配', (await guest.post('/register', reg({ realName: '张三' }))).text, /学号与姓名不匹配/);
   check('F3 学号不在名单', (await guest.post('/register', reg({ studentNo: '9999999999' }))).text, /学号与姓名不匹配/);
   check('F3 学号已注册', (await guest.post('/register', reg({ studentNo: '2023001001', realName: '张三' }))).text, /该学号已注册/);
   check('F3 用户名已被注册', (await guest.post('/register', reg({ username: 'lisi' }))).text, /用户名已被注册/);
-  check('F3 两次密码不一致', (await guest.post('/register', reg({ password2: '654321' }))).text, /两次输入的密码不一致/);
+  check('F3 两次密码不一致', (await guest.post('/register', reg({ password2: 'Sunqi2024' }))).text, /两次输入的密码不一致/);
+  check('F3 密码缺大写字母', (await guest.post('/register', reg({ password: 'sunqi2023', password2: 'sunqi2023' }))).text, /密码需要 8–20 位，且同时包含大写字母、小写字母和数字/);
+  check('F3 密码不足 8 位', (await guest.post('/register', reg({ password: 'Sq20231', password2: 'Sq20231' }))).text, /密码需要 8–20 位/);
+  check('F3 验证码错误', (await guest.post('/register', reg({ captcha: 'zzzz' }))).text, /验证码错误或已过期/);
+  check('F3 不填验证码', (await guest.post('/register', reg({ captcha: '' }))).text, /请输入验证码/);
   r = await guest.post('/register', reg({ username: 'ab' }));
   check('F3 失败保留内容', r.text, /value="孙七"/);
   check('F3 失败清空密码', /name="password" [^>]*value=/.test(r.text), false);
@@ -96,6 +112,9 @@ async function q(sql, params) {
   check('NF1 密码 60 位散列', await q("SELECT LENGTH(password_hash), password_hash LIKE '$2%' FROM users WHERE username='sunqi'"), '60\t1');
 
   // ---------- F4 ----------
+  check('F4 不填验证码', (await guest.post('/login', { username: 'lisi', password: '123456', captcha: '' })).text, /请输入验证码/);
+  check('F4 验证码错误不登录', (await guest.post('/login', { username: 'lisi', password: '123456', captcha: 'zzzz' })).text, /验证码错误或已过期/);
+  check('F4 验证码图片', (await guest.get('/captcha/login')).text, /^<svg[\s\S]*<\/svg>$/);
   check('F4 密码错误统一提示', (await guest.post('/login', { username: 'lisi', password: 'wrong' })).text, /用户名或密码错误/);
   check('F4 用户不存在统一提示', (await guest.post('/login', { username: 'nobody', password: 'wrong' })).text, /用户名或密码错误/);
   check('F4 失败保留用户名', (await guest.post('/login', { username: 'lisi', password: 'wrong' })).text, /value="lisi"/);
@@ -128,6 +147,10 @@ async function q(sql, params) {
   check('F5 发布成功跳我的发布', (await A.upload('/items', item({}), { buf: PNG, type: 'image/png', name: 'a.png' })).line, /^302 \/items\/my$/);
   var NEW = await q("SELECT id FROM items WHERE title='冒烟测试商品'");
   check('F5 图片已上传', await q('SELECT image_url FROM items WHERE id=?', [NEW]), /^\/uploads\/[a-f0-9]{32}\.png$/);
+  check('F5 多图发布成功', (await A.upload('/items', item({ title: '冒烟多图商品' }), [1, 2, 3].map(function (n) { return { buf: Buffer.concat([PNG, Buffer.from([n])]), type: 'image/png', name: n + '.png' }; }))).status, 302);
+  check('F5 多图写入 3 张', await q("SELECT COUNT(*) FROM item_images g JOIN items i ON i.id=g.item_id WHERE i.title='冒烟多图商品'"), '3');
+  check('F5 详情页显示缩略图', ((await guest.get('/items/' + await q("SELECT id FROM items WHERE title='冒烟多图商品'"))).text.match(/class="gallery-thumb[ "]/g) || []).length, 3);
+  check('F5 超过 9 张被拒绝', (await A.upload('/items', item({ title: '冒烟十张商品' }), Array.from({ length: 10 }, function () { return { buf: PNG, type: 'image/png', name: 'p.png' }; }))).text, /每件商品最多 9 张图片/);
   check('F5 新商品在售', await q('SELECT status FROM items WHERE id=?', [NEW]), '1');
   check('F5 首页可见', (await guest.get('/')).text, /冒烟测试商品/);
   check('F5 免费送价格 0', (await A.post('/items', item({ title: '冒烟免费商品', price: '0' }))).status, 302);

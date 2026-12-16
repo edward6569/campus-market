@@ -2,6 +2,7 @@
 var bcrypt = require('bcryptjs');
 var studentModel = require('../models/studentModel');
 var userModel = require('../models/userModel');
+var captchaModel = require('../models/captchaModel');
 var itemModel = require('../models/itemModel');
 var validate = require('../utils/validate');
 var auth = require('../middlewares/auth');
@@ -44,8 +45,8 @@ function register(req, res, next) {
   if (!validate.isPhone(form.phone)) {
     errors.phone = '请填写 11 位手机号';
   }
-  if (password.length < 6 || password.length > 20) {
-    errors.password = '密码需要 6–20 位';
+  if (!validate.isPassword(password)) {
+    errors.password = validate.PASSWORD_RULE;
   } else if (password !== password2) {
     errors.password2 = '两次输入的密码不一致';
   }
@@ -54,75 +55,87 @@ function register(req, res, next) {
     res.render('register', { title: '注册', form: form, errors: errors });
   }
 
-  if (validate.hasErrors(errors)) {
-    return fail();
-  }
-
-  studentModel.findByNoAndName(form.studentNo, form.realName, function (err, student) {
+  // 先核对验证码（不论对错都作废），通过后才查询学生名单和账号，防止用程序批量试探学号
+  captchaModel.verify(req.sessionID, 'register', validate.str(req.body.captcha), function (err, captchaOk) {
     if (err) {
       return next(err);
     }
-    if (!student) {
-      errors.studentNo = '学号与姓名不匹配，只有本校在校学生可以注册';
+    if (!captchaOk) {
+      errors.captcha = validate.str(req.body.captcha) ? '验证码错误或已过期，请重新输入' : '请输入验证码';
+    }
+    if (validate.hasErrors(errors)) {
       return fail();
     }
-    userModel.findByStudentNo(form.studentNo, function (err, existing) {
+    checkAndCreate();
+  });
+
+  function checkAndCreate() {
+    studentModel.findByNoAndName(form.studentNo, form.realName, function (err, student) {
       if (err) {
         return next(err);
       }
-      if (existing) {
-        errors.studentNo = '该学号已注册';
+      if (!student) {
+        errors.studentNo = '学号与姓名不匹配，只有本校在校学生可以注册';
         return fail();
       }
-      userModel.findByUsername(form.username, function (err, sameName) {
+      userModel.findByStudentNo(form.studentNo, function (err, existing) {
         if (err) {
           return next(err);
         }
-        if (sameName) {
-          errors.username = '用户名已被注册';
+        if (existing) {
+          errors.studentNo = '该学号已注册';
           return fail();
         }
-        userModel.findByPhone(form.phone, 0, function (err, samePhone) {
+        userModel.findByUsername(form.username, function (err, sameName) {
           if (err) {
             return next(err);
           }
-          if (samePhone) {
-            errors.phone = '该手机号已被注册';
+          if (sameName) {
+            errors.username = '用户名已被注册';
             return fail();
           }
-          bcrypt.hash(password, BCRYPT_ROUNDS, function (err, hash) {
+          userModel.findByPhone(form.phone, 0, function (err, samePhone) {
             if (err) {
               return next(err);
             }
-            userModel.create({
-              studentNo: form.studentNo,
-              username: form.username,
-              passwordHash: hash,
-              nickname: form.nickname,
-              phone: form.phone
-            }, function (err) {
-              // 两人同时提交时，由唯一约束兜底
-              if (err && err.code === 'ER_DUP_ENTRY') {
-                if (err.message.indexOf('student_no') !== -1) {
-                  errors.studentNo = '该学号已注册';
-                } else if (err.message.indexOf('phone') !== -1) {
-                  errors.phone = '该手机号已被注册';
-                } else {
-                  errors.username = '用户名已被注册';
-                }
-                return fail();
-              }
+            if (samePhone) {
+              errors.phone = '该手机号已被注册';
+              return fail();
+            }
+            bcrypt.hash(password, BCRYPT_ROUNDS, function (err, hash) {
               if (err) {
                 return next(err);
               }
-              req.flash('success', '注册成功，请登录');
-              res.redirect('/login');
+              userModel.create({
+                studentNo: form.studentNo,
+                username: form.username,
+                passwordHash: hash,
+                nickname: form.nickname,
+                phone: form.phone
+              }, function (err) {
+                // 两人同时提交时，由唯一约束兜底
+                if (err && err.code === 'ER_DUP_ENTRY') {
+                  if (err.message.indexOf('student_no') !== -1) {
+                    errors.studentNo = '该学号已注册';
+                  } else if (err.message.indexOf('phone') !== -1) {
+                    errors.phone = '该手机号已被注册';
+                  } else {
+                    errors.username = '用户名已被注册';
+                  }
+                  return fail();
+                }
+                if (err) {
+                  return next(err);
+                }
+                req.flash('success', '注册成功，请登录');
+                res.redirect('/login');
+              });
             });
           });
         });
       });
     });
-  });
+  }
 }
 
 function showLogin(req, res) {
@@ -146,40 +159,52 @@ function login(req, res, next) {
     res.render('login', { title: '登录', error: message, username: username, next: nextUrl });
   }
 
-  if (!username || !password) {
-    return fail('请输入用户名和密码');
-  }
-
-  userModel.findByUsername(username, function (err, user) {
+  // 先核对验证码（不论对错都作废），通过后才比对密码，防止用程序反复猜密码
+  captchaModel.verify(req.sessionID, 'login', validate.str(req.body.captcha), function (err, captchaOk) {
     if (err) {
       return next(err);
     }
-    if (!user) {
-      return bcrypt.compare(password, DUMMY_HASH, function () {
-        fail('用户名或密码错误');
-      });
+    if (!captchaOk) {
+      return fail(validate.str(req.body.captcha) ? '验证码错误或已过期，请重新输入' : '请输入验证码');
     }
-    bcrypt.compare(password, user.password_hash, function (err, ok) {
+    if (!username || !password) {
+      return fail('请输入用户名和密码');
+    }
+    checkPassword();
+  });
+
+  function checkPassword() {
+    userModel.findByUsername(username, function (err, user) {
       if (err) {
         return next(err);
       }
-      if (!ok) {
-        return fail('用户名或密码错误');
+      if (!user) {
+        return bcrypt.compare(password, DUMMY_HASH, function () {
+          fail('用户名或密码错误');
+        });
       }
-      if (user.status === CONSTANTS.USER_STATUS.BANNED) {
-        return fail('账号已被封禁，原因：' + (user.ban_reason || '违反平台规定'));
-      }
-      // 登录成功后换一个新的 session id，防止会话固定攻击
-      req.session.regenerate(function (err) {
+      bcrypt.compare(password, user.password_hash, function (err, ok) {
         if (err) {
           return next(err);
         }
-        req.session.userId = user.id;
-        req.session.pwdTag = auth.passwordTag(user.password_hash);
-        res.redirect(nextUrl);
+        if (!ok) {
+          return fail('用户名或密码错误');
+        }
+        if (user.status === CONSTANTS.USER_STATUS.BANNED) {
+          return fail('账号已被封禁，原因：' + (user.ban_reason || '违反平台规定'));
+        }
+        // 登录成功后换一个新的 session id，防止会话固定攻击
+        req.session.regenerate(function (err) {
+          if (err) {
+            return next(err);
+          }
+          req.session.userId = user.id;
+          req.session.pwdTag = auth.passwordTag(user.password_hash);
+          res.redirect(nextUrl);
+        });
       });
     });
-  });
+  }
 }
 
 function logout(req, res, next) {
@@ -250,8 +275,8 @@ function changePassword(req, res, next) {
   if (!oldPassword) {
     errors.oldPassword = '请输入原密码';
   }
-  if (newPassword.length < 6 || newPassword.length > 20) {
-    errors.newPassword = '新密码需要 6–20 位';
+  if (!validate.isPassword(newPassword)) {
+    errors.newPassword = '新' + validate.PASSWORD_RULE;
   } else if (newPassword === oldPassword) {
     errors.newPassword = '新密码不能与原密码相同';
   } else if (newPassword !== newPassword2) {

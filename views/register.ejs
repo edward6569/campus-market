@@ -25,13 +25,14 @@
       <% if (errors.phone) { %><span class="field-error"><%= errors.phone %></span><% } %>
     </label>
     <label>密码
-      <input type="password" name="password" maxlength="20" autocomplete="new-password" placeholder="6–20 位">
+      <input type="password" name="password" maxlength="20" autocomplete="new-password" placeholder="8–20 位，含大写字母、小写字母和数字">
       <% if (errors.password) { %><span class="field-error"><%= errors.password %></span><% } %>
     </label>
     <label>确认密码
       <input type="password" name="password2" maxlength="20" autocomplete="new-password">
       <% if (errors.password2) { %><span class="field-error"><%= errors.password2 %></span><% } %>
     </label>
+    <%- include('partials/captcha', { scene: 'register', error: errors.captcha }) %>
     <button type="submit" class="btn btn-primary btn-block">注册</button>
     <p class="muted center">已有账号？<a href="/login">去登录</a></p>
   </form>

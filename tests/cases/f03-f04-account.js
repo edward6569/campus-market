@@ -3,7 +3,9 @@
 // 演示学生名单中未注册的学号：2023001005 孙七、1006 周八、1007 吴九、1011 黄小刚 在本组被注册成功；
 // 2023001012 何小美 只用于失败用例，始终不应被注册。
 
-var GOOD_PWD = 'abc123';
+// V1.9 起密码需要 8–20 位，且同时包含大写字母、小写字母和数字
+var GOOD_PWD = 'Abc12345';
+var RULE = '密码需要 8–20 位，且同时包含大写字母、小写字母和数字';
 
 // 一份能通过全部校验的注册表单（何小美），用 o 覆盖个别字段来制造单一错误
 var phoneSeq = 0;
@@ -119,18 +121,18 @@ module.exports = {
     page = await c.get('/users/' + sunqiId);
     ctx.check('T-F3-03', '个人主页显示“已认证”', ctx.body(page.text), /孙七七 <span class="verified">已认证<\/span>/);
 
-    // T-F3-04 边界值（下限）注册成功：用户名 4 位、昵称 12 字、密码 6 位；伪造 role=1 无效
+    // T-F3-04 边界值（下限）注册成功：用户名 4 位、昵称 12 字、密码 8 位；伪造 role=1 无效
     c = ctx.newClient('reg-zhouba');
     r = await c.post('/register', { phone: '13910000002',
       studentNo: '2023001006', realName: '周八', username: 'zb_8', nickname: '一二三四五六七八九十甲乙',
-      password: 'ab12cd', password2: 'ab12cd', role: '1', status: '0'
+      password: 'Ab12cdef', password2: 'Ab12cdef', role: '1', status: '0'
     });
     ctx.check('T-F3-04', '注册成功跳登录页', r.line, '302 /login');
     ctx.check('T-F3-04', '数据库记录（昵称 12 字完整保存，role 仍为 0，status 为 1）',
       await ctx.q('SELECT username, nickname, role, status FROM users WHERE student_no = ?', ['2023001006']),
       'zb_8\t一二三四五六七八九十甲乙\t0\t1');
-    r = await ctx.newClient().login('zb_8', 'ab12cd');
-    ctx.check('T-F3-04', '6 位密码可登录', r.line, '302 /');
+    r = await ctx.newClient().login('zb_8', 'Ab12cdef');
+    ctx.check('T-F3-04', '8 位密码可登录', r.line, '302 /');
 
     // T-F3-05 边界值（上限）注册成功：用户名 20 位、昵称 1 字、密码 20 位
     c = ctx.newClient('reg-wujiu');
@@ -241,18 +243,18 @@ module.exports = {
     ctx.check('T-F3-15', '昵称 13 字：提示 1–12 个字', r.text, fieldError('昵称需要 1–12 个字'));
     ctx.check('T-F3-15', 'users 表记录数不变', await userCount(), n0);
 
-    // T-F3-16 密码长度越界（5 位、21 位）
+    // T-F3-16 密码长度越界（7 位、21 位，大小写字母和数字都有）
     n0 = await userCount();
-    r = await ctx.newClient().post('/register', regForm({ password: 'ab12c', password2: 'ab12c' }));
-    ctx.check('T-F3-16', '5 位密码：提示 6–20 位', r.text, fieldError('密码需要 6–20 位'));
-    ctx.check('T-F3-16', '5 位密码：密码框清空', pwdCleared(r.text, 'ab12c'), true);
+    r = await ctx.newClient().post('/register', regForm({ password: 'Ab12cde', password2: 'Ab12cde' }));
+    ctx.check('T-F3-16', '7 位密码：提示 8–20 位', r.text, fieldError(RULE));
+    ctx.check('T-F3-16', '7 位密码：密码框清空', pwdCleared(r.text, 'Ab12cde'), true);
     r = await ctx.newClient().post('/register', regForm({ password: 'Pw_4567890abcdefghijk', password2: 'Pw_4567890abcdefghijk' }));
-    ctx.check('T-F3-16', '21 位密码：提示 6–20 位', r.text, fieldError('密码需要 6–20 位'));
+    ctx.check('T-F3-16', '21 位密码：提示 8–20 位', r.text, fieldError(RULE));
     ctx.check('T-F3-16', 'users 表记录数不变', await userCount(), n0);
 
     // T-F3-17 两次输入的密码不一致
     n0 = await userCount();
-    r = await ctx.newClient().post('/register', regForm({ password: 'abc123', password2: 'abc124' }));
+    r = await ctx.newClient().post('/register', regForm({ password: 'Abc12345', password2: 'Abc12346' }));
     ctx.check('T-F3-17', '停留在注册页', r.status, 200);
     ctx.check('T-F3-17', '提示两次输入的密码不一致', r.text, fieldError('两次输入的密码不一致'));
     ctx.check('T-F3-17', '其他内容保留', r.text.indexOf('value="hexiaomei"') !== -1, true);
@@ -266,8 +268,39 @@ module.exports = {
     ctx.check('T-F3-18', '提示请填写真实姓名', r.text, fieldError('请填写真实姓名'));
     ctx.check('T-F3-18', '提示用户名格式', r.text, fieldError('用户名需要 4–20 位'));
     ctx.check('T-F3-18', '提示昵称长度', r.text, fieldError('昵称需要 1–12 个字'));
-    ctx.check('T-F3-18', '提示密码长度', r.text, fieldError('密码需要 6–20 位'));
+    ctx.check('T-F3-18', '提示密码规则', r.text, fieldError(RULE));
     ctx.check('T-F3-18', 'users 表记录数不变', await userCount(), n0);
+
+    // T-F3-19 密码长度合格，但缺少大写字母、小写字母或数字（V1.9）
+    n0 = await userCount();
+    var weak = [['abc12345', '缺大写字母'], ['ABC12345', '缺小写字母'], ['Abcdefgh', '缺数字'], ['12345678', '只有数字']];
+    for (var w = 0; w < weak.length; w++) {
+      r = await ctx.newClient().post('/register', regForm({ password: weak[w][0], password2: weak[w][0] }));
+      ctx.check('T-F3-19', weak[w][1] + '（' + weak[w][0] + '）：提示密码规则，密码框清空',
+        fieldError(RULE).test(r.text) && pwdCleared(r.text, weak[w][0]), true);
+    }
+    ctx.check('T-F3-19', 'users 表记录数不变', await userCount(), n0);
+
+    // T-F3-20 注册验证码：不填、填错、过期都停留在注册页；填错后这张验证码作废（V1.9）
+    n0 = await userCount();
+    c = ctx.newClient('reg-captcha');
+    await c.captcha('register');
+    r = await c.post('/register', regForm({ captcha: '' }));
+    ctx.check('T-F3-20', '不填验证码：提示请输入验证码，其他内容保留',
+      fieldError('请输入验证码').test(r.text) && r.text.indexOf('value="hexiaomei"') !== -1, true);
+    var regCode = await c.captcha('register');
+    r = await c.post('/register', regForm({ captcha: regCode === 'zzzz' ? 'yyyy' : 'zzzz' }));
+    ctx.check('T-F3-20', '填错验证码：提示验证码错误或已过期', r.text, fieldError('验证码错误或已过期，请重新输入'));
+    ctx.check('T-F3-20', '填错后这张验证码已作废（数据库中没有了）', await ctx.captchaCode(c, 'register'), '');
+    r = await c.post('/register', regForm({ captcha: regCode }));
+    ctx.check('T-F3-20', '再填这张验证码原来的正确答案：仍提示错误', r.text, fieldError('验证码错误或已过期，请重新输入'));
+    regCode = await c.captcha('register');
+    await ctx.q('UPDATE captchas SET expires_at = NOW() - INTERVAL 1 SECOND WHERE session_id = ? AND scene = ?', [ctx.sessionId(c), 'register']);
+    r = await c.post('/register', regForm({ captcha: regCode }));
+    ctx.check('T-F3-20', '验证码已过期：提示验证码错误或已过期', r.text, fieldError('验证码错误或已过期，请重新输入'));
+    ctx.check('T-F3-20', '验证码错误时不查名单：不提示学号与姓名不匹配',
+      (await c.post('/register', regForm({ realName: '不在名单', captcha: 'zzzz' }))).text.indexOf('学号与姓名不匹配') === -1, true);
+    ctx.check('T-F3-20', 'users 表记录数不变', await userCount(), n0);
 
     // ========== F4 登录与退出 ==========
 
@@ -440,7 +473,7 @@ module.exports = {
     ctx.check('T-NF8-12', '学号错误提示位于学号输入框所在 label 内（输入框下方）',
       r.text, /<input type="text" name="studentNo"[^>]*>\s*<span class="field-error">请填写学号<\/span>\s*<\/label>/);
     ctx.check('T-NF8-12', '密码错误提示位于密码框所在 label 内',
-      r.text, /<input type="password" name="password"[^>]*>\s*<span class="field-error">密码需要 6–20 位[^<]*<\/span>\s*<\/label>/);
+      r.text, /<input type="password" name="password"[^>]*>\s*<span class="field-error">密码需要 8–20 位[^<]*<\/span>\s*<\/label>/);
     ctx.check('T-NF8-12', '失败页注册按钮仍占满宽度', r.text, /class="btn btn-primary btn-block">注册</);
     ctx.check('T-NF8-12', '样式：label 纵向排列（提示在输入框下方）', css, /\.form label, \.form fieldset \{ display: flex; flex-direction: column;/);
     ctx.check('T-NF8-12', '样式：.field-error 有单独的颜色规则', css, /\.field-error \{ color: var\(--danger\);/);
@@ -544,5 +577,50 @@ module.exports = {
     ctx.check('T-R11-05', 'GET /login?next=//evil.com 隐藏字段被改为 /', page.text, /name="next" value="\/"/);
     page = await ctx.newClient().get('/login?next=' + encodeURIComponent('https://evil.com'));
     ctx.check('T-R11-05', 'GET /login?next=https://evil.com 隐藏字段被改为 /', page.text, /name="next" value="\/"/);
+
+    // T-F4-14 登录页显示验证码；验证码图片为 SVG、不缓存、页面源码里看不到答案（V1.9）
+    c = ctx.newClient('captcha-page');
+    page = await c.get('/login');
+    ctx.check('T-F4-14', '登录页有验证码输入框和图片', /name="captcha"/.test(page.text) && /<img class="captcha-img"[^>]*src="\/captcha\/login"/.test(page.text), true);
+    ctx.check('T-F4-14', '注册页使用注册场景的验证码图片', (await c.get('/register')).text, /src="\/captcha\/register"/);
+    r = await c.get('/captcha/login');
+    ctx.check('T-F4-14', '图片 200、类型 image/svg+xml、Cache-Control: no-store',
+      r.status + ' ' + r.headers.get('content-type') + ' ' + r.headers.get('cache-control'), /^200 image\/svg\+xml.* no-store$/);
+    var code1 = await ctx.captchaCode(c, 'login');
+    ctx.check('T-F4-14', '验证码为 4 位小写字母数字，保存在 captchas 表', code1, /^[a-z0-9]{4}$/);
+    ctx.check('T-F4-14', 'SVG 中没有文字元素，也不含答案', !/<text/i.test(r.text) && r.text.toLowerCase().indexOf(code1) === -1, true);
+    await c.get('/captcha/login');
+    var code2 = await ctx.captchaCode(c, 'login');
+    ctx.check('T-F4-14', '换一张：同一会话只保留最新的一条', await ctx.q('SELECT COUNT(*) FROM captchas WHERE session_id = ? AND scene = ?', [ctx.sessionId(c), 'login']), '1');
+    ctx.check('T-F4-14', '未知场景 /captcha/abc 返回 404', (await c.get('/captcha/abc')).status, 404);
+
+    // T-F4-15 验证码大小写不限，验证通过后登录成功；同一张验证码不能再用（V1.9）
+    c = ctx.newClient('captcha-ok');
+    code1 = await c.captcha('login');
+    r = await c.post('/login', { username: 'lisi', password: '123456', captcha: code1.toUpperCase() });
+    ctx.check('T-F4-15', '验证码填大写也能登录，跳首页', r.line, '302 /');
+    var other = ctx.newClient('captcha-reuse');
+    code2 = await other.captcha('login');
+    await other.post('/login', { username: 'lisi', password: 'Wrong#Pwd9', captcha: code2 });
+    r = await other.post('/login', { username: 'lisi', password: '123456', captcha: code2 });
+    ctx.check('T-F4-15', '用过一次的验证码再提交（即使密码正确）：不能登录，提示验证码错误',
+      r.line === '200 ' && /flash-error">验证码错误或已过期，请重新输入</.test(r.text), true);
+
+    // T-F4-16 登录验证码不填、填错、过期：不比对密码、不登录（V1.9）
+    c = ctx.newClient('captcha-bad');
+    await c.captcha('login');
+    r = await c.post('/login', { username: 'lisi', password: '123456', captcha: '' });
+    ctx.check('T-F4-16', '不填验证码：提示请输入验证码，保留用户名',
+      /flash-error">请输入验证码</.test(r.text) && /name="username" value="lisi"/.test(r.text), true);
+    code1 = await c.captcha('login');
+    r = await c.post('/login', { username: 'lisi', password: '123456', captcha: code1 === 'zzzz' ? 'yyyy' : 'zzzz' });
+    ctx.check('T-F4-16', '填错验证码（密码正确）：不登录，提示验证码错误', r.line === '200 ' && /验证码错误或已过期/.test(r.text), true);
+    code1 = await c.captcha('login');
+    await ctx.q('UPDATE captchas SET expires_at = NOW() - INTERVAL 1 SECOND WHERE session_id = ? AND scene = ?', [ctx.sessionId(c), 'login']);
+    r = await c.post('/login', { username: 'lisi', password: '123456', captcha: code1 });
+    ctx.check('T-F4-16', '验证码过期：不登录，提示验证码错误或已过期', r.line === '200 ' && /验证码错误或已过期/.test(r.text), true);
+    r = await c.post('/login', { username: 'lisi', password: 'Wrong#Pwd9', captcha: 'zzzz' });
+    ctx.check('T-F4-16', '验证码错误时不比对密码：只提示验证码，不提示用户名或密码错误', r.text.indexOf('用户名或密码错误') === -1, true);
+    ctx.check('T-F4-16', '仍是游客', navIsGuest((await c.get('/')).text), true);
   }
 };

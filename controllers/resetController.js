@@ -124,8 +124,8 @@ function submitReset(req, res, next) {
   if (code.length !== CODE_LENGTH) {
     errors.code = '重置码是 8 位字母和数字';
   }
-  if (newPassword.length < 6 || newPassword.length > 20) {
-    errors.newPassword = '新密码需要 6–20 位';
+  if (!validate.isPassword(newPassword)) {
+    errors.newPassword = '新' + validate.PASSWORD_RULE;
   } else if (newPassword !== newPassword2) {
     errors.newPassword2 = '两次输入的新密码不一致';
   }

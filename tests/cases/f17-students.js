@@ -123,9 +123,9 @@ async function runCases(ctx) {
 
   // T-F17-05 导入的学生可以注册，名单页随即显示已注册
   var c = ctx.newClient();
-  r = await c.post('/register', { phone: '13950000001', studentNo: '202599000002', realName: '钱二', username: 'qianer01', nickname: '钱二', password: 'abc123', password2: 'abc123' });
+  r = await c.post('/register', { phone: '13950000001', studentNo: '202599000002', realName: '钱二', username: 'qianer01', nickname: '钱二', password: 'Abc12345', password2: 'Abc12345' });
   ctx.check('T-F17-05', '用名单里的学号和姓名注册成功，跳到登录页', r.line, '302 /login');
-  r = await c.post('/register', { phone: '13950000002', studentNo: '202599000003', realName: '孙四', username: 'sunsan01', nickname: 'x', password: 'abc123', password2: 'abc123' });
+  r = await c.post('/register', { phone: '13950000002', studentNo: '202599000003', realName: '孙四', username: 'sunsan01', nickname: 'x', password: 'Abc12345', password2: 'Abc12345' });
   ctx.check('T-F17-05', '姓名与名单不符时提示不匹配', r.text, /学号与姓名不匹配/);
   H = (await ctx.admin.get('/admin/students?q=202599000002')).text;
   ctx.check('T-F17-05', '名单页显示该学号已注册为 qianer01', H, /202599000002<\/td>[\s\S]*?">qianer01<\/a>/);

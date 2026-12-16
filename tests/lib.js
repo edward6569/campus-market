@@ -6,6 +6,15 @@ var mysql = require(path.join(ROOT, 'node_modules', 'mysql2', 'promise'));
 
 var BASE = process.env.TEST_BASE_URL || 'http://localhost:' + (process.env.PORT || 3000);
 
+// 测试用的数据库连接，createContext 时设置；取验证码时用来读出本会话的验证码
+var sharedDb = null;
+
+// 从 cookie（connect.sid=s:会话id.签名）中取出会话 id
+function sessionId(cookie) {
+  var value = decodeURIComponent((cookie || '').split('=')[1] || '');
+  return value.slice(2).split('.')[0];
+}
+
 // 一个 Client 相当于一个浏览器：各自保存自己的登录 cookie
 function Client(name) {
   this.name = name || 'guest';
@@ -41,19 +50,38 @@ Client.prototype.get = function (url) {
   return this.req('GET', url);
 };
 
-Client.prototype.post = function (url, form) {
-  return this.req('POST', url, form || {});
+// 登录、注册表单没有写 captcha 字段时，自动取一张验证码并填上（像用户看图填写一样）；
+// 专门测试验证码的用例自己写 captcha 字段（可以是空、错误或过期的验证码）
+Client.prototype.post = async function (url, form) {
+  form = form || {};
+  var scene = url === '/login' ? 'login' : url === '/register' ? 'register' : null;
+  if (scene && !Object.prototype.hasOwnProperty.call(form, 'captcha')) {
+    form = Object.assign({}, form, { captcha: await this.captcha(scene) });
+  }
+  return this.req('POST', url, form);
 };
 
-// 以 multipart/form-data 提交（带图片的发布、编辑表单、名单导入）；file 为 { buf, type, name, field }，field 默认 image；不传则不带文件
+// 打开验证码图片（GET /captcha/:scene），再从数据库读出本会话的验证码
+Client.prototype.captcha = async function (scene) {
+  await this.get('/captcha/' + scene);
+  var res = await sharedDb.query('SELECT code FROM captchas WHERE session_id = ? AND scene = ?', [sessionId(this.cookie), scene]);
+  return res[0].length ? res[0][0].code : '';
+};
+
+// 以 multipart/form-data 提交（带图片的发布、编辑表单、修改资料、名单导入）。
+// fields 的值可以是数组（同名字段提交多个，如 removeImages）；
+// file 为 { buf, type, name, field } 或它们的数组；field 默认：商品表单（/items…）为 images，其他为 image；不传则不带文件
 Client.prototype.upload = async function (url, fields, file) {
   var fd = new FormData();
   Object.keys(fields || {}).forEach(function (k) {
-    fd.append(k, fields[k]);
+    [].concat(fields[k]).forEach(function (v) {
+      fd.append(k, v);
+    });
   });
-  if (file) {
-    fd.append(file.field || 'image', new Blob([file.buf], { type: file.type }), file.name);
-  }
+  var defaultField = url.indexOf('/items') === 0 ? 'images' : 'image';
+  [].concat(file || []).forEach(function (f) {
+    fd.append(f.field || defaultField, new Blob([f.buf], { type: f.type }), f.name);
+  });
   var opts = { method: 'POST', redirect: 'manual', headers: {}, body: fd };
   if (this.cookie) {
     opts.headers.cookie = this.cookie;
@@ -109,6 +137,7 @@ function show(value) {
 // 创建一组用例的上下文：clients、q、rows、check
 async function createContext(results) {
   var db = await connectDb();
+  sharedDb = db;
   var ctx = {};
 
   // 第一行的各列用制表符连接；没有结果时返回 ''；NULL 显示为 ''
@@ -148,6 +177,14 @@ async function createContext(results) {
   };
   ctx.uploadExists = function (url) {
     return !!url && require('fs').existsSync(path.join(ROOT, 'public', url));
+  };
+
+  // 客户端当前会话 id，以及它在数据库中的验证码（没有时为 ''）
+  ctx.sessionId = function (client) {
+    return sessionId(client.cookie);
+  };
+  ctx.captchaCode = function (client, scene) {
+    return ctx.q('SELECT code FROM captchas WHERE session_id = ? AND scene = ?', [sessionId(client.cookie), scene]);
   };
 
   ctx.newClient = function (name) {

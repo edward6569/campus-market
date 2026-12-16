@@ -161,7 +161,7 @@ async function runCases(ctx) {
   ctx.check('T-F17-09', '名单表格里不再有该学号', /<td>2023001012<\/td>/.test(H), false);
   ctx.check('T-F17-09', '写一条 delete_student 操作记录', await ctx.q("SELECT target_type, reason FROM admin_logs WHERE action = 'delete_student'"), 'student\t删除名单学生 2023001012 何小美');
   ctx.check('T-F17-09', '操作记录页显示“删除名单学生”', (await ctx.admin.get('/admin/logs?action=delete_student')).text, /<td>删除名单学生<\/td>\s*<td>\s*学生名单\s*<\/td>/);
-  r = await ctx.newClient().post('/register', { phone: '13960000001', studentNo: '2023001012', realName: '何小美', username: 'hexiaomei1', nickname: '小美', password: 'abc123', password2: 'abc123' });
+  r = await ctx.newClient().post('/register', { phone: '13960000001', studentNo: '2023001012', realName: '何小美', username: 'hexiaomei1', nickname: '小美', password: 'Abc12345', password2: 'Abc12345' });
   ctx.check('T-F17-09', '删除后该学号不能注册', r.text, /学号与姓名不匹配/);
   H = (await ctx.admin.get('/admin/students?q=2023001011')).text;
   ctx.check('T-F17-09', '未注册的学生行有“删除”按钮，确认框为固定文字', H, /onsubmit="return confirm\('确定从名单中删除这名学生吗？删除后该学号将不能注册。'\);">\s*<input type="hidden" name="studentNo" value="2023001011">/);

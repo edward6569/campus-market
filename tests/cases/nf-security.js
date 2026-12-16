@@ -403,8 +403,11 @@ function formWidths() {
   var cs = getComputedStyle(form);
   var inner = form.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   var els = Array.prototype.slice.call(form.querySelectorAll(
-    'input[type=text], input[type=password], input[type=url], input[type=number], select, textarea, .btn-block, .form-actions, .chat-form > button'
-  ));
+    'input[type=text], input[type=password], input[type=url], input[type=number], select, textarea, .btn-block, .form-actions, .chat-form > button, .captcha-row'
+  )).filter(function (el) {
+    // 验证码输入框与图片、“换一张”同在一行，检查整行（.captcha-row）占满宽度
+    return el.name !== 'captcha';
+  });
   var notFull = els.filter(function (el) {
     return Math.abs(el.getBoundingClientRect().width - inner) > 1.5;
   }).map(function (el) {
@@ -511,17 +514,17 @@ module.exports = {
 
     // T-NF2-05 异常：注册表单提交 SQL 注入载荷
     r = await ctx.newClient().post('/register', { phone: '13970000001',
-      studentNo: "1' OR '1'='1", realName: '孙七', username: 'sunqi_nf2', nickname: '孙七', password: '123456', password2: '123456'
+      studentNo: "1' OR '1'='1", realName: '孙七', username: 'sunqi_nf2', nickname: '孙七', password: 'Abc12345', password2: 'Abc12345'
     });
     ctx.check('T-NF2-05', '学号注入：状态码', r.status, 200);
     ctx.check('T-NF2-05', '学号注入：提示学号与姓名不匹配', r.text, /学号与姓名不匹配/);
     r = await ctx.newClient().post('/register', { phone: '13970000002',
-      studentNo: '2023001005', realName: '孙七', username: "a' OR '1'='1", nickname: '孙七', password: '123456', password2: '123456'
+      studentNo: '2023001005', realName: '孙七', username: "a' OR '1'='1", nickname: '孙七', password: 'Abc12345', password2: 'Abc12345'
     });
     ctx.check('T-NF2-05', '用户名注入：提示用户名格式', r.text, /用户名需要 4–20 位/);
     ctx.check('T-NF2-05', '以上两次都没有新增用户', await ctx.q('SELECT COUNT(*) FROM users'), '5');
     r = await ctx.newClient().post('/register', { phone: '13970000003',
-      studentNo: '2023001005', realName: '孙七', username: 'sunqi_nf2', nickname: "' OR 1=1 --", password: '123456', password2: '123456'
+      studentNo: '2023001005', realName: '孙七', username: 'sunqi_nf2', nickname: "' OR 1=1 --", password: 'Abc12345', password2: 'Abc12345'
     });
     ctx.check('T-NF2-05', '昵称为注入载荷的合法注册', r.line, '302 /login');
     ctx.check('T-NF2-05', 'users 表多一条，昵称原样保存', await ctx.q('SELECT nickname, role, status FROM users WHERE username = ?', ['sunqi_nf2']), "' OR 1=1 --\t0\t1");
@@ -560,7 +563,7 @@ module.exports = {
     r = await ctx.admin.post('/admin/users/' + encodeURIComponent('3 OR 1=1') + '/ban', { reason: '注入测试封禁' });
     ctx.check('T-NF2-08', '/admin/users/3 OR 1=1/ban 返回 404', r.status, 404);
     ctx.check('T-NF2-08', '没有任何普通用户被新封禁（只有 zhaoliu）', await ctx.q('SELECT GROUP_CONCAT(id) FROM users WHERE status = 0'), '5');
-    ctx.check('T-NF2-08', '数据库 11 张表都在（含 F22 的 reports、F24 的 password_resets）', (await ctx.rows('SHOW TABLES')).length, 11);
+    ctx.check('T-NF2-08', '数据库 13 张表都在（含 F22 的 reports、F24 的 password_resets、V1.9 的 item_images、captchas）', (await ctx.rows('SHOW TABLES')).length, 13);
 
     // ================= NF3 归属校验（汇总） =================
 
@@ -734,7 +737,7 @@ module.exports = {
     // T-NF6-01 正常：操作成功后显示中文提示
     c = ctx.newClient();
     r = await c.post('/register', { phone: '13970000004',
-      studentNo: '2023001006', realName: '周八', username: 'zhouba_nf6', nickname: '小周', password: '123456', password2: '123456'
+      studentNo: '2023001006', realName: '周八', username: 'zhouba_nf6', nickname: '小周', password: 'Abc12345', password2: 'Abc12345'
     });
     ctx.check('T-NF6-01', '注册成功跳到登录页', r.line, '302 /login');
     r = await c.get('/login');
@@ -747,7 +750,7 @@ module.exports = {
     // T-NF6-02 异常：注册失败时中文提示，保留除密码外的内容
     before = await ctx.q('SELECT COUNT(*) FROM users');
     r = await ctx.newClient().post('/register', { phone: '13970000005',
-      studentNo: '2023001008', realName: '郑十', username: 'ab', nickname: '小郑', password: 'pw654321', password2: 'pw654321'
+      studentNo: '2023001008', realName: '郑十', username: 'ab', nickname: '小郑', password: 'Pw654321', password2: 'Pw654321'
     });
     ctx.check('T-NF6-02', '用户名太短：状态码', r.status, 200);
     ctx.check('T-NF6-02', '提示“用户名需要 4–20 位，只能是字母、数字、下划线”', r.text, /用户名需要 4–20 位，只能是字母、数字、下划线/);
@@ -757,12 +760,12 @@ module.exports = {
     ctx.check('T-NF6-02', '保留昵称', r.text, /value="小郑"/);
     ctx.check('T-NF6-02', '不回显密码', /pw654321/.test(r.text), false);
     r = await ctx.newClient().post('/register', { phone: '13970000006',
-      studentNo: '2023001008', realName: '郑十', username: 'zhengshi', nickname: '小郑', password: 'pw654321', password2: 'pw000000'
+      studentNo: '2023001008', realName: '郑十', username: 'zhengshi', nickname: '小郑', password: 'Pw654321', password2: 'Pw000000'
     });
     ctx.check('T-NF6-02', '提示“两次输入的密码不一致”', r.text, /两次输入的密码不一致/);
     ctx.check('T-NF6-02', '密码不一致时也保留用户名', r.text, /value="zhengshi"/);
     r = await ctx.newClient().post('/register', { phone: '13970000007',
-      studentNo: '2023001008', realName: '张三', username: 'zhengshi', nickname: '小郑', password: 'pw654321', password2: 'pw654321'
+      studentNo: '2023001008', realName: '张三', username: 'zhengshi', nickname: '小郑', password: 'Pw654321', password2: 'Pw654321'
     });
     ctx.check('T-NF6-02', '提示“学号与姓名不匹配”', r.text, /学号与姓名不匹配，只有本校在校学生可以注册/);
     ctx.check('T-NF6-02', 'users 表没有新增', await ctx.q('SELECT COUNT(*) FROM users'), before);
@@ -1066,7 +1069,14 @@ module.exports = {
         page = await launchBrowser(f4Exe, f4Dir);
         await setViewport(page, 'desktop');
         await gotoPage(page, '/login');
-        await evalJs(page, "document.querySelector('input[name=username]').value = 'zhangsan'; document.querySelector('input[name=password]').value = '123456'; true");
+        // 登录页加载验证码图片时浏览器拿到会话 cookie；按这个会话从数据库读出验证码，像用户看图一样填上
+        var preCookie = (await page.send('Network.getCookies', { urls: [lib.BASE + '/'] })).cookies.filter(function (ck) {
+          return ck.name === 'connect.sid';
+        })[0];
+        var browserSid = preCookie ? decodeURIComponent(preCookie.value).slice(2).split('.')[0] : '';
+        var browserCode = await ctx.q('SELECT code FROM captchas WHERE session_id = ? AND scene = ?', [browserSid, 'login']);
+        await evalJs(page, "document.querySelector('input[name=username]').value = 'zhangsan'; document.querySelector('input[name=password]').value = '123456'; " +
+          "document.querySelector('input[name=captcha]').value = " + JSON.stringify(browserCode) + "; true");
         await actAndWait(page, "document.querySelector('form.form').submit(); true");
         lay = await callInPage(page, pageLayout);
         ctx.check('T-NF4-08', '浏览器中登录成功回到首页', lay.path, '/');
@@ -1245,13 +1255,13 @@ module.exports = {
     // T-R11-01 正常：登录后 session cookie 换新，旧 cookie 失效；退出后 cookie 失效
     c = ctx.newClient();
     r = await c.post('/register', { phone: '13970000008',
-      studentNo: '2023001007', realName: '吴九', username: 'wujiu_r11', nickname: '吴九', password: '123456', password2: '123456'
+      studentNo: '2023001007', realName: '吴九', username: 'wujiu_r11', nickname: '吴九', password: 'Abc12345', password2: 'Abc12345'
     });
     ctx.check('T-R11-01', '注册成功（游客拿到一个带提示的 session）', r.line, '302 /login');
     var cookieBefore = c.cookie;
     ctx.check('T-R11-01', '登录前已有 session cookie', cookieBefore, /^connect\.sid=.+/);
     var oldHolder = cloneClient(ctx, c, 'old');
-    r = await c.login('wujiu_r11', '123456');
+    r = await c.login('wujiu_r11', 'Abc12345');
     ctx.check('T-R11-01', '登录成功', r.line, '302 /');
     ctx.check('T-R11-01', '登录响应下发了新的 cookie', r.headers.getSetCookie().length > 0, true);
     ctx.check('T-R11-01', '登录前后 cookie 值不同', c.cookie !== cookieBefore, true);
@@ -1318,10 +1328,15 @@ module.exports = {
         r = await fetchText('http://localhost:3995/');
         ctx.check('T-NF9-03', '首页可访问', r.status, 200);
         ctx.check('T-NF9-03', '首页显示 11 件演示商品', ctx.cardCount(r.text), 11);
+        // 像浏览器一样先打开验证码图片（得到会话 cookie），再按图片上的验证码登录；验证码从数据库读出
+        var cr = await fetch('http://localhost:3995/captcha/login', { redirect: 'manual' });
+        var ck = cr.headers.getSetCookie()[0].split(';')[0];
+        var sidNf9 = decodeURIComponent(ck.split('=')[1]).slice(2).split('.')[0];
+        var codeNf9 = await ctx.q('SELECT code FROM captchas WHERE session_id = ? AND scene = ?', [sidNf9, 'login']);
         var lr = await fetch('http://localhost:3995/login', {
           method: 'POST', redirect: 'manual',
-          headers: { 'content-type': 'application/x-www-form-urlencoded' },
-          body: new URLSearchParams({ username: 'zhangsan', password: '123456' }).toString()
+          headers: { 'content-type': 'application/x-www-form-urlencoded', cookie: ck },
+          body: new URLSearchParams({ username: 'zhangsan', password: '123456', captcha: codeNf9 }).toString()
         });
         ctx.check('T-NF9-03', 'README 中的演示账号 zhangsan / 123456 能登录', lr.status + ' ' + (lr.headers.get('location') || ''), '302 /');
       }

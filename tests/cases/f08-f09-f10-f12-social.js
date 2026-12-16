@@ -661,10 +661,10 @@ module.exports = {
     check('T-F12-21', '新消息显示在对话页', page.text, /卖掉了吗/);
     await ctx.guest.post('/register', { phone: '13930000001',
       studentNo: '2023001005', realName: '孙七', username: 'sunqi_f12', nickname: '七七',
-      password: '123456', password2: '123456'
+      password: 'Abc12345', password2: 'Abc12345'
     });
     var newbie = ctx.newClient('sunqi_f12');
-    r = await newbie.login('sunqi_f12');
+    r = await newbie.login('sunqi_f12', 'Abc12345');
     var newbieId = await ctx.q("SELECT id FROM users WHERE username = 'sunqi_f12'");
     check('T-F12-21', '前置：新用户孙七注册并登录成功', r.status + ' ' + (newbieId !== ''), '302 true');
     before = await ctx.q('SELECT COUNT(*) FROM conversations');

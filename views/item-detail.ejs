@@ -1,8 +1,37 @@
 <%- include('partials/header') %>
 
 <div class="detail">
-  <div class="detail-img">
-    <img src="<%= imageSrc(item.image_url) %>" alt="<%= item.title %>" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+  <div class="detail-gallery">
+    <div class="detail-img">
+      <img id="gallery-main" src="<%= imageSrc(images.length ? images[0].url : null) %>" alt="<%= item.title %>" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+      <% if (images.length > 1) { %><span class="gallery-count" id="gallery-count">1 / <%= images.length %></span><% } %>
+    </div>
+    <% if (images.length > 1) { %>
+      <%# 缩略图：点击切换大图；没有脚本时直接打开原图 %>
+      <div class="gallery-thumbs">
+        <% images.forEach(function (img, index) { %>
+          <a href="<%= imageSrc(img.url) %>" class="gallery-thumb<%= index === 0 ? ' active' : '' %>" data-index="<%= index %>" target="_blank" rel="noopener">
+            <img src="<%= imageSrc(img.url) %>" alt="第 <%= index + 1 %> 张" loading="lazy" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+          </a>
+        <% }) %>
+      </div>
+      <script>
+        (function () {
+          var main = document.getElementById('gallery-main');
+          var count = document.getElementById('gallery-count');
+          var thumbs = document.querySelectorAll('.gallery-thumb');
+          thumbs.forEach(function (thumb) {
+            thumb.addEventListener('click', function (e) {
+              e.preventDefault();
+              main.src = thumb.getAttribute('href');
+              thumbs.forEach(function (t) { t.classList.remove('active'); });
+              thumb.classList.add('active');
+              count.textContent = (Number(thumb.getAttribute('data-index')) + 1) + ' / ' + thumbs.length;
+            });
+          });
+        })();
+      </script>
+    <% } %>
   </div>
   <div class="detail-info">
     <h1><%= item.title %></h1>

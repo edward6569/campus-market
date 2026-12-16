@@ -54,7 +54,7 @@ CREATE TABLE items (
   title            VARCHAR(30)   NOT NULL COMMENT '标题，2-30 字',
   price            DECIMAL(7,2)  NOT NULL COMMENT '0-99999.99，0 表示免费送',
   condition_level  TINYINT       NOT NULL COMMENT '1 全新，2 几乎全新，3 轻微使用痕迹，4 明显使用痕迹',
-  image_url        VARCHAR(255)  NULL     COMMENT '图片链接，为空时显示默认图',
+  image_url        VARCHAR(255)  NULL     COMMENT '封面图片（item_images 中排第一的图片），为空时显示默认图',
   description      VARCHAR(500)  NOT NULL COMMENT '描述，5-500 字',
   status           TINYINT       NOT NULL DEFAULT 1 COMMENT '1 在售，2 已售出，3 已下架，4 违规下架',
   takedown_reason  VARCHAR(100)  NULL     COMMENT '违规下架原因',
@@ -71,6 +71,18 @@ CREATE TABLE items (
   CONSTRAINT ck_items_condition CHECK (condition_level BETWEEN 1 AND 4),
   CONSTRAINT ck_items_status CHECK (status BETWEEN 1 AND 4)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品';
+
+-- 商品图片（F5、F11）：每件最多 9 张，按 sort_order 排列，第一张同时写入 items.image_url 作为封面
+CREATE TABLE item_images (
+  id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  item_id     INT UNSIGNED NOT NULL COMMENT '所属商品',
+  url         VARCHAR(255) NOT NULL COMMENT '图片地址 /uploads/xxx.png',
+  sort_order  TINYINT      NOT NULL COMMENT '显示顺序，从 0 开始',
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_item_images_item (item_id, sort_order),
+  CONSTRAINT fk_item_images_item FOREIGN KEY (item_id) REFERENCES items (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='商品图片';
 
 -- 公开留言（F8）
 CREATE TABLE messages (
@@ -197,3 +209,13 @@ CREATE TABLE password_resets (
   CONSTRAINT fk_resets_admin FOREIGN KEY (handled_by) REFERENCES users (id),
   CONSTRAINT ck_resets_status CHECK (status BETWEEN 0 AND 4)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='忘记密码申请';
+
+-- 图形验证码（F3 注册、F4 登录）：每个会话每个场景只保留最新一张，5 分钟内有效，提交一次即作废
+CREATE TABLE captchas (
+  session_id  VARCHAR(64) NOT NULL COMMENT '会话 id',
+  scene       VARCHAR(10) NOT NULL COMMENT 'login 登录，register 注册',
+  code        CHAR(4)     NOT NULL COMMENT '验证码（小写）',
+  expires_at  DATETIME    NOT NULL COMMENT '过期时间',
+  PRIMARY KEY (session_id, scene),
+  KEY idx_captchas_expires (expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='图形验证码';
