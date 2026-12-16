@@ -4,7 +4,7 @@
   <h1>修改资料</h1>
   <form method="post" action="/profile" class="form" enctype="multipart/form-data" novalidate>
     <label>昵称
-      <input type="text" name="nickname" value="<%= form.nickname || '' %>" maxlength="12" placeholder="1–12 个字">
+      <input type="text" name="nickname" value="<%= form.nickname || '' %>" maxlength="12" placeholder="1–12 个字，不能和别人重复">
       <% if (errors.nickname) { %><span class="field-error"><%= errors.nickname %></span><% } %>
     </label>
     <label>手机号

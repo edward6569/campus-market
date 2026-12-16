@@ -13,6 +13,14 @@ var BCRYPT_ROUNDS = 10;
 // 用户名不存在时也做一次同样耗时的比对，避免通过响应时间猜出哪些用户名已注册
 var DUMMY_HASH = bcrypt.hashSync('campus-market-dummy-password', BCRYPT_ROUNDS);
 
+var NICKNAME_TAKEN = '昵称已被使用，请换一个';
+
+// 唯一约束冲突时 MySQL 的报错形如 Duplicate entry 'x' for key 'users.uk_users_phone'，取出索引名
+function dupKey(err) {
+  var m = /for key '(?:[^'.]+\.)?([^']+)'$/.exec(err.message || '');
+  return m ? m[1] : '';
+}
+
 function showRegister(req, res) {
   res.render('register', { title: '注册', form: {}, errors: {} });
 }
@@ -94,44 +102,60 @@ function register(req, res, next) {
             errors.username = '用户名已被注册';
             return fail();
           }
-          userModel.findByPhone(form.phone, 0, function (err, samePhone) {
+          userModel.findByNickname(form.nickname, 0, function (err, sameNickname) {
             if (err) {
               return next(err);
             }
-            if (samePhone) {
-              errors.phone = '该手机号已被注册';
+            if (sameNickname) {
+              errors.nickname = NICKNAME_TAKEN;
               return fail();
             }
-            bcrypt.hash(password, BCRYPT_ROUNDS, function (err, hash) {
-              if (err) {
-                return next(err);
-              }
-              userModel.create({
-                studentNo: form.studentNo,
-                username: form.username,
-                passwordHash: hash,
-                nickname: form.nickname,
-                phone: form.phone
-              }, function (err) {
-                // 两人同时提交时，由唯一约束兜底
-                if (err && err.code === 'ER_DUP_ENTRY') {
-                  if (err.message.indexOf('student_no') !== -1) {
-                    errors.studentNo = '该学号已注册';
-                  } else if (err.message.indexOf('phone') !== -1) {
-                    errors.phone = '该手机号已被注册';
-                  } else {
-                    errors.username = '用户名已被注册';
-                  }
-                  return fail();
-                }
-                if (err) {
-                  return next(err);
-                }
-                req.flash('success', '注册成功，请登录');
-                res.redirect('/login');
-              });
-            });
+            checkPhoneAndCreate();
           });
+        });
+      });
+    });
+  }
+
+  function checkPhoneAndCreate() {
+    userModel.findByPhone(form.phone, 0, function (err, samePhone) {
+      if (err) {
+        return next(err);
+      }
+      if (samePhone) {
+        errors.phone = '该手机号已被注册';
+        return fail();
+      }
+      bcrypt.hash(password, BCRYPT_ROUNDS, function (err, hash) {
+        if (err) {
+          return next(err);
+        }
+        userModel.create({
+          studentNo: form.studentNo,
+          username: form.username,
+          passwordHash: hash,
+          nickname: form.nickname,
+          phone: form.phone
+        }, function (err) {
+          // 两人同时提交时，由唯一约束兜底；按冲突的索引名判断是哪一项
+          if (err && err.code === 'ER_DUP_ENTRY') {
+            var key = dupKey(err);
+            if (key === 'uk_users_student_no') {
+              errors.studentNo = '该学号已注册';
+            } else if (key === 'uk_users_phone') {
+              errors.phone = '该手机号已被注册';
+            } else if (key === 'uk_users_nickname') {
+              errors.nickname = NICKNAME_TAKEN;
+            } else {
+              errors.username = '用户名已被注册';
+            }
+            return fail();
+          }
+          if (err) {
+            return next(err);
+          }
+          req.flash('success', '注册成功，请登录');
+          res.redirect('/login');
         });
       });
     });
@@ -340,8 +364,14 @@ function updateProfile(req, res, next) {
     return renderProfile(res, form, errors, 400);
   }
   var oldAvatar = req.user.avatar_url;
-  function phoneTaken() {
-    errors.phone = '该手机号已被其他账号使用';
+  // 昵称或手机号已被别的账号使用：都提示出来，头像需要重新选择
+  function taken(nicknameTaken, phoneTaken) {
+    if (nicknameTaken) {
+      errors.nickname = NICKNAME_TAKEN;
+    }
+    if (phoneTaken) {
+      errors.phone = '该手机号已被其他账号使用';
+    }
     if (req.file) {
       errors.image = '表单其他内容有误，请重新选择头像';
     }
@@ -353,10 +383,10 @@ function updateProfile(req, res, next) {
     }
     var avatarUrl = newUrl || (form.removeAvatar ? null : oldAvatar);
     userModel.updateProfile(req.user.id, form.nickname, avatarUrl, form.phone, function (err) {
-      // 两人同时改成同一个号码时，由唯一约束兜底
+      // 两人同时改成同一个昵称或号码时，由唯一约束兜底
       if (err && err.code === 'ER_DUP_ENTRY') {
         upload.remove(newUrl);
-        return phoneTaken();
+        return taken(dupKey(err) === 'uk_users_nickname', dupKey(err) === 'uk_users_phone');
       }
       if (err) {
         upload.remove(newUrl);
@@ -369,17 +399,22 @@ function updateProfile(req, res, next) {
       res.redirect('/users/' + req.user.id);
     });
   }
-  userModel.findByPhone(form.phone, req.user.id, function (err, other) {
+  userModel.findByNickname(form.nickname, req.user.id, function (err, sameNickname) {
     if (err) {
       return next(err);
     }
-    if (other) {
-      return phoneTaken();
-    }
-    if (req.file) {
-      return upload.save(req.file, saved);
-    }
-    saved(null, null);
+    userModel.findByPhone(form.phone, req.user.id, function (err, samePhone) {
+      if (err) {
+        return next(err);
+      }
+      if (sameNickname || samePhone) {
+        return taken(!!sameNickname, !!samePhone);
+      }
+      if (req.file) {
+        return upload.save(req.file, saved);
+      }
+      saved(null, null);
+    });
   });
 }
 

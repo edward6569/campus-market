@@ -20,7 +20,7 @@ CREATE TABLE users (
   student_no     VARCHAR(20)  NULL     COMMENT '学号，管理员为空；一个学号只能注册一个账号',
   username       VARCHAR(20)  NOT NULL COMMENT '用户名，4-20 位字母数字下划线',
   password_hash  CHAR(60)     NOT NULL COMMENT 'bcryptjs 散列',
-  nickname       VARCHAR(12)  NOT NULL COMMENT '昵称，可重复；本人可在“修改资料”中修改（F20）',
+  nickname       VARCHAR(12)  NOT NULL COMMENT '昵称，1-12 字，全站唯一（防止冒充他人）；本人可在“修改资料”中修改（F20）',
   avatar_url     VARCHAR(100) NULL     COMMENT '头像地址 /uploads/xxx.png；为空时显示昵称第一个字（F20）',
   phone          CHAR(11)     NULL     COMMENT '手机号，普通用户注册时必填，登录用户可见（F25）；管理员为空；一个号码只能注册一个账号',
   role           TINYINT      NOT NULL DEFAULT 0 COMMENT '0 普通用户，1 管理员',
@@ -32,6 +32,7 @@ CREATE TABLE users (
   UNIQUE KEY uk_users_username (username),
   UNIQUE KEY uk_users_student_no (student_no),
   UNIQUE KEY uk_users_phone (phone),
+  UNIQUE KEY uk_users_nickname (nickname),
   CONSTRAINT fk_users_student FOREIGN KEY (student_no) REFERENCES students (student_no)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户';
 

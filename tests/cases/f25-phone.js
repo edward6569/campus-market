@@ -41,7 +41,7 @@ module.exports = {
       ['与刚注册的 sunqi 相同（写法不同）', '139 1234 5678', /field-error">该手机号已被注册</]
     ];
     for (var i = 0; i < bad.length; i++) {
-      r = await ctx.newClient('bad' + i).post('/register', regForm({ studentNo: '2023001006', realName: '周八', username: 'zhouba' + i, phone: bad[i][1] }));
+      r = await ctx.newClient('bad' + i).post('/register', regForm({ studentNo: '2023001006', realName: '周八', username: 'zhouba' + i, nickname: '周八' + i, phone: bad[i][1] }));
       ctx.check('T-F25-02', bad[i][0] + '：停在注册页并提示，保留已填内容', r.status === 200 && bad[i][2].test(r.text) &&
         r.text.indexOf('value="zhouba' + i + '"') !== -1, true);
     }

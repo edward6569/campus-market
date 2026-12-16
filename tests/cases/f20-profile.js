@@ -103,5 +103,24 @@ module.exports = {
     ctx.check('T-F20-06', '李同学提交时附带 id=2：只改了自己', r.line === '302 /users/3' && (await me()).nickname === '小张学长' &&
       (await ctx.q('SELECT nickname FROM users WHERE id = 3')) === '李同学改', true);
     ctx.check('T-F20-06', '管理员昵称不变', await ctx.q('SELECT nickname FROM users WHERE id = 1'), '平台管理员');
+
+    // T-F20-07 昵称全站唯一：不能改成别人的昵称（含管理员）；保留自己原来的昵称可以保存
+    files0 = ctx.uploads().length;
+    var taken = [
+      ['改成李同学现在的昵称', { phone: '13800001001', nickname: '李同学改' }, null],
+      ['改成管理员的昵称', { phone: '13800001001', nickname: '平台管理员' }, null],
+      ['改成别人的昵称同时选了头像', { phone: '13800001001', nickname: '五五开' }, ctx.images.png]
+    ];
+    for (var t = 0; t < taken.length; t++) {
+      r = await ctx.A.upload('/profile', taken[t][1], taken[t][2]);
+      user = await me();
+      ctx.check('T-F20-07', taken[t][0] + '：400，昵称下提示“昵称已被使用，请换一个”，保留填写的昵称',
+        r.status === 400 && /field-error">昵称已被使用，请换一个</.test(r.text) &&
+        r.text.indexOf('name="nickname" value="' + taken[t][1].nickname + '"') !== -1, true);
+      ctx.check('T-F20-07', taken[t][0] + '：数据库不变、不留下文件', user.nickname === '小张学长' && ctx.uploads().length === files0, true);
+    }
+    ctx.check('T-F20-07', '选了头像时提示重新选择头像', r.text, /field-error">表单其他内容有误，请重新选择头像</);
+    r = await ctx.A.upload('/profile', { phone: '13800001001', nickname: '小张学长' }, null);
+    ctx.check('T-F20-07', '昵称不变（和自己原来的相同）可以保存', r.line, '302 /users/2');
   }
 };

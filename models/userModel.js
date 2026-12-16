@@ -28,6 +28,12 @@ function findByPhone(phone, exceptId, callback) {
   db.query('SELECT id FROM users WHERE phone = ? AND id <> ?', [phone, exceptId || 0], first(callback));
 }
 
+// 昵称全站唯一（防止冒充他人）；exceptId 为修改资料时的本人。
+// 比较跟随表的排序规则 utf8mb4_0900_ai_ci（不区分大小写、全角半角），与唯一索引的判断一致
+function findByNickname(nickname, exceptId, callback) {
+  db.query('SELECT id FROM users WHERE nickname = ? AND id <> ?', [nickname, exceptId || 0], first(callback));
+}
+
 function create(user, callback) {
   db.query(
     'INSERT INTO users (student_no, username, password_hash, nickname, phone) VALUES (?, ?, ?, ?, ?)',
@@ -114,6 +120,7 @@ module.exports = {
   findByUsername: findByUsername,
   findByStudentNo: findByStudentNo,
   findByPhone: findByPhone,
+  findByNickname: findByNickname,
   create: create,
   search: search,
   findDetailForAdmin: findDetailForAdmin,

@@ -302,6 +302,25 @@ module.exports = {
       (await c.post('/register', regForm({ realName: '不在名单', captcha: 'zzzz' }))).text.indexOf('学号与姓名不匹配') === -1, true);
     ctx.check('T-F3-20', 'users 表记录数不变', await userCount(), n0);
 
+    // T-F3-21 昵称全站唯一：与种子账号、本组新注册账号相同都不行；英文昵称不区分大小写
+    n0 = await userCount();
+    var nickDup = [
+      ['与种子账号 zhangsan 的昵称相同', '小张学长'],
+      ['与 T-F3-02 新注册的 sunqi 昵称相同', '孙七七'],
+      ['前后带空格，去掉后与 lisi 的昵称相同', '  李同学  ']
+    ];
+    for (var nd = 0; nd < nickDup.length; nd++) {
+      r = await ctx.newClient('nick-dup' + nd).post('/register', regForm({ nickname: nickDup[nd][1] }));
+      ctx.check('T-F3-21', nickDup[nd][0] + '：停在注册页，昵称下提示“昵称已被使用，请换一个”，保留用户名',
+        r.status === 200 && fieldError('昵称已被使用，请换一个').test(r.text) && r.text.indexOf('value="hexiaomei"') !== -1, true);
+    }
+    await ctx.q("UPDATE users SET nickname = 'Lisi' WHERE id = 3");
+    r = await ctx.newClient('nick-case').post('/register', regForm({ nickname: 'LISI' }));
+    ctx.check('T-F3-21', '已有昵称 Lisi 时用 LISI 注册：同样提示已被使用', r.text, fieldError('昵称已被使用，请换一个'));
+    await ctx.q("UPDATE users SET nickname = '李同学' WHERE id = 3");
+    ctx.check('T-F3-21', '以上都没有写入，2023001012 仍未注册', (await userCount()) === n0 &&
+      (await ctx.q("SELECT COUNT(*) FROM users WHERE student_no = '2023001012'")) === '0', true);
+
     // ========== F4 登录与退出 ==========
 
     // T-F4-01 游客打开登录页
