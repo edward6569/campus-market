@@ -123,7 +123,8 @@ module.exports = {
     check('T-F10-01', '在售商品卡片数量与数据库一致（演示数据为 4）', ctx.cardCount(html), Number(onSaleA));
     check('T-F10-01', '标题显示在售数量', html, new RegExp('在售宝贝（' + onSaleA + '）'));
     check('T-F10-01', '在售商品卡片可点击进入详情页', /<a class="card" href="\/items\/1">/.test(html) && /<a class="card" href="\/items\/4">/.test(html), true);
-    check('T-F10-01', '不显示已售出的帆布鞋', /白色帆布鞋/.test(html), false);
+    // 只看评价区之前的部分：评价区（F27）会写出成交商品的名称
+    check('T-F10-01', '商品区不显示已售出的帆布鞋', /白色帆布鞋/.test(html.split('id="reviews"')[0]), false);
 
     // T-F10-02 已下架、违规下架、已售出商品不出现在主页
     r = await B.get('/users/4');
@@ -133,7 +134,7 @@ module.exports = {
     check('T-F10-02', '显示在售的收纳箱和羽毛球拍', /收纳箱 三个打包/.test(html) && /尤尼克斯羽毛球拍/.test(html), true);
     check('T-F10-02', '不显示已下架的机械键盘', /二手机械键盘/.test(html), false);
     check('T-F10-02', '不显示违规下架的防晒喷雾', /防晒喷雾/.test(html), false);
-    check('T-F10-02', '不显示已售出的实验报告册，但计入已卖出 1 件', !/实验报告册/.test(html) && /已卖出 1 件/.test(html), true);
+    check('T-F10-02', '商品区不显示已售出的实验报告册，但计入已卖出 1 件', !/实验报告册/.test(html.split('id="reviews"')[0]) && /已卖出 1 件/.test(html), true);
 
     // T-F10-03 商品标记已售出后，主页在售列表减少、已卖出数量加 1
     r = await A.post('/items/13/status', { action: 'sold' });

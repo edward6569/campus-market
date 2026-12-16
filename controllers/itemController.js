@@ -3,6 +3,7 @@ var categoryModel = require('../models/categoryModel');
 var itemModel = require('../models/itemModel');
 var messageModel = require('../models/messageModel');
 var favoriteModel = require('../models/favoriteModel');
+var orderModel = require('../models/orderModel');
 var validate = require('../utils/validate');
 var upload = require('../utils/upload');
 var auth = require('../middlewares/auth');
@@ -113,7 +114,13 @@ function myItems(req, res, next) {
     if (err) {
       return next(err);
     }
-    res.render('my-items', { title: '我的发布', items: items });
+    // 每件商品待处理的购买请求数（F26）
+    orderModel.countPendingByItem(req.user.id, function (err, pending) {
+      if (err) {
+        return next(err);
+      }
+      res.render('my-items', { title: '我的发布', items: items, pending: pending });
+    });
   });
 }
 
@@ -162,7 +169,7 @@ function detail(req, res, next) {
           if (err) {
             return next(err);
           }
-          function render(favorited) {
+          function render(favorited, myOrder, pendingOrders) {
             res.render('item-detail', {
               title: item.title,
               item: item,
@@ -171,17 +178,34 @@ function detail(req, res, next) {
               isOwner: isOwner,
               isAdmin: isAdmin,
               favorited: favorited,
+              myOrder: myOrder,
+              pendingOrders: pendingOrders,
               onSale: item.status === STATUS.ON_SALE && item.seller_status === CONSTANTS.USER_STATUS.NORMAL
             });
           }
           if (!user || isAdmin) {
-            return render(false);
+            return render(false, null, 0);
+          }
+          // 发布人：显示待处理的购买请求数（F26）
+          if (isOwner) {
+            return orderModel.countPendingByItem(user.id, function (err, map) {
+              if (err) {
+                return next(err);
+              }
+              render(false, null, map[item.id] || 0);
+            });
           }
           favoriteModel.exists(user.id, item.id, function (err, favorited) {
             if (err) {
               return next(err);
             }
-            render(favorited);
+            // 买家：自己在这件商品上最近的一笔交易（等待确认、已买下等）
+            orderModel.findLatestForBuyer(item.id, user.id, function (err, myOrder) {
+              if (err) {
+                return next(err);
+              }
+              render(favorited, myOrder, 0);
+            });
           });
         });
       });

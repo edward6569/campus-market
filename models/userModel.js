@@ -1,5 +1,6 @@
 // 用户（F3、F4、F10、F14、F16、F20、F21）
 var db = require('../config/db');
+var orderModel = require('./orderModel');
 var validate = require('../utils/validate');
 
 function first(callback) {
@@ -95,7 +96,13 @@ function ban(conn, id, reason, callback) {
       if (err) {
         return callback(err);
       }
-      callback(null, result.affectedRows);
+      if (result.affectedRows === 0) {
+        return callback(null, 0);
+      }
+      // 同时关闭他作为买家或卖家的待确认购买请求（F26）
+      orderModel.closePendingByUser(conn, id, function (err) {
+        callback(err, result.affectedRows);
+      });
     }
   );
 }

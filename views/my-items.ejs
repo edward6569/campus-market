@@ -21,6 +21,9 @@
             <span class="status-pill status-<%= item.status %>"><%= statusText(item.status) %></span>
           </div>
           <div class="muted"><%= item.views %> 次浏览 · <%= item.fav_count %> 人想要 · <%= timeText(item.created_at) %></div>
+          <% if (pending[item.id]) { %>
+            <div><a class="order-alert" href="/orders/sold"><%= pending[item.id] %> 个购买请求待处理</a></div>
+          <% } %>
           <% if (item.status === 4) { %>
             <div class="field-error">下架原因：<%= item.takedown_reason %>（如有疑问请联系管理员）</div>
           <% } %>
