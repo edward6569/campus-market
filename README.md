@@ -108,7 +108,7 @@ sql/              schema.sql 建库、seed.sql 演示数据
 scripts/initdb.js npm run initdb（重建后自动导入 data/students.local.csv）
 scripts/import-students.js npm run import-students，导入教务系统名单
 scripts/gen-m4-doc.js 由用例说明和执行结果生成 M4 用例表
-scripts/gen-er-drawio.js 生成 docs/er-diagram.drawio（draw.io 陈氏 ER 图），并对照 sql/schema.sql 核对表和外键
+scripts/gen-er-drawio.js 原用于生成 docs/er-diagram.drawio（陈氏 ER 图）；该文件现已换成项目组提供的绘图，**不要再运行**，否则会被覆盖
 scripts/gen-flowcharts-drawio.js 生成 docs/flowcharts/flow-4-1 … 4-5.drawio（M2 第 4 节的 draw.io 流程图）
 tests/smoke.js    冒烟测试
 tests/run-cases.js、lib.js  M4 用例执行器与公共函数
