@@ -30,7 +30,7 @@ function canView(item, user) {
   return listed && item.seller_status === CONSTANTS.USER_STATUS.NORMAL;
 }
 
-// 渲染发布 / 编辑表单（同一个模板）
+// 渲染发布 / 编辑表单（同一个模板）；编辑时 options.images 为商品现有的图片
 function renderForm(res, next, options) {
   categoryModel.listEnabled(function (err, categories) {
     if (err) {
@@ -39,6 +39,8 @@ function renderForm(res, next, options) {
     res.render('item-form', {
       title: options.item ? '编辑商品' : '发布闲置',
       item: options.item || null,
+      images: options.images || [],
+      maxImages: upload.MAX_ITEM_IMAGES,
       form: options.form,
       errors: options.errors,
       categories: categories
@@ -62,20 +64,18 @@ function checkCategory(form, errors, callback) {
   });
 }
 
-// 校验上传的图片；表单其他内容有误时，提示重新选择（浏览器不会保留已选的文件）
-function checkImage(req, errors) {
-  upload.check(req, errors);
-  if (req.file && !errors.image && validate.hasErrors(errors)) {
-    errors.image = '表单其他内容有误，请重新选择图片';
+// 校验上传的图片（格式、大小、张数）；keptCount 为编辑时保留的旧图片张数。
+// 表单其他内容有误时，提示重新选择（浏览器不会保留已选的文件）
+function checkImages(req, errors, keptCount) {
+  var files = req.files || [];
+  upload.checkMany(req, errors);
+  if (!errors.images && keptCount + files.length > upload.MAX_ITEM_IMAGES) {
+    errors.images = '每件商品最多 ' + upload.MAX_ITEM_IMAGES + ' 张图片' +
+      (keptCount ? '：已保留 ' + keptCount + ' 张，最多还能添加 ' + (upload.MAX_ITEM_IMAGES - keptCount) + ' 张' : '');
   }
-}
-
-// 有新图片时写入磁盘，回调得到地址；没有时得到 null
-function saveImage(file, callback) {
-  if (!file) {
-    return callback(null, null);
+  if (files.length && !errors.images && validate.hasErrors(errors)) {
+    errors.images = '表单其他内容有误，请重新选择图片';
   }
-  upload.save(file, callback);
 }
 
 function showPublish(req, res, next) {
@@ -88,18 +88,17 @@ function publish(req, res, next) {
     if (err) {
       return next(err);
     }
-    checkImage(req, parsed.errors);
+    checkImages(req, parsed.errors, 0);
     if (validate.hasErrors(parsed.errors)) {
       return renderForm(res, next, { form: parsed.form, errors: parsed.errors });
     }
-    saveImage(req.file, function (err, imageUrl) {
+    upload.saveAll(req.files || [], function (err, imageUrls) {
       if (err) {
         return next(err);
       }
-      parsed.form.imageUrl = imageUrl;
-      itemModel.create(req.user.id, parsed.form, function (err) {
+      itemModel.create(req.user.id, parsed.form, imageUrls, function (err) {
         if (err) {
-          upload.remove(imageUrl);
+          imageUrls.forEach(upload.remove);
           return next(err);
         }
         req.flash('success', '发布成功');
@@ -151,29 +150,39 @@ function detail(req, res, next) {
       if (err) {
         return next(err);
       }
-      messageModel.listByItem(item.id, function (err, messages) {
+      itemModel.listImages(item.id, function (err, images) {
         if (err) {
           return next(err);
         }
-        function render(favorited) {
-          res.render('item-detail', {
-            title: item.title,
-            item: item,
-            messages: messages,
-            isOwner: isOwner,
-            isAdmin: isAdmin,
-            favorited: favorited,
-            onSale: item.status === STATUS.ON_SALE && item.seller_status === CONSTANTS.USER_STATUS.NORMAL
-          });
+        // 没有图片记录但有封面地址时（早于多图功能的旧数据），把封面当作唯一一张
+        if (!images.length && item.image_url) {
+          images = [{ id: 0, url: item.image_url, sort_order: 0 }];
         }
-        if (!user || isAdmin) {
-          return render(false);
-        }
-        favoriteModel.exists(user.id, item.id, function (err, favorited) {
+        messageModel.listByItem(item.id, function (err, messages) {
           if (err) {
             return next(err);
           }
-          render(favorited);
+          function render(favorited) {
+            res.render('item-detail', {
+              title: item.title,
+              item: item,
+              images: images,
+              messages: messages,
+              isOwner: isOwner,
+              isAdmin: isAdmin,
+              favorited: favorited,
+              onSale: item.status === STATUS.ON_SALE && item.seller_status === CONSTANTS.USER_STATUS.NORMAL
+            });
+          }
+          if (!user || isAdmin) {
+            return render(false);
+          }
+          favoriteModel.exists(user.id, item.id, function (err, favorited) {
+            if (err) {
+              return next(err);
+            }
+            render(favorited);
+          });
         });
       });
     });
@@ -203,53 +212,63 @@ function loadOwnEditable(req, res, next, callback) {
 
 function showEdit(req, res, next) {
   loadOwnEditable(req, res, next, function (item) {
-    renderForm(res, next, {
-      item: item,
-      form: {
-        title: item.title,
-        categoryId: String(item.category_id),
-        price: item.price,
-        conditionLevel: String(item.condition_level),
-        description: item.description
-      },
-      errors: {}
+    itemModel.listImages(item.id, function (err, images) {
+      if (err) {
+        return next(err);
+      }
+      renderForm(res, next, {
+        item: item,
+        images: images,
+        form: {
+          title: item.title,
+          categoryId: String(item.category_id),
+          price: item.price,
+          conditionLevel: String(item.condition_level),
+          description: item.description
+        },
+        errors: {}
+      });
     });
   });
 }
 
 function edit(req, res, next) {
   loadOwnEditable(req, res, next, function (item) {
-    var parsed = validate.itemForm(req.body);
-    checkCategory(parsed.form, parsed.errors, function (err) {
+    itemModel.listImages(item.id, function (err, images) {
       if (err) {
         return next(err);
       }
-      checkImage(req, parsed.errors);
-      if (validate.hasErrors(parsed.errors)) {
-        return renderForm(res, next, { item: item, form: parsed.form, errors: parsed.errors });
-      }
-      saveImage(req.file, function (err, newUrl) {
+      var parsed = validate.itemForm(req.body);
+      var keptCount = images.filter(function (img) {
+        return parsed.form.removeImages.indexOf(img.id) === -1;
+      }).length;
+      checkCategory(parsed.form, parsed.errors, function (err) {
         if (err) {
           return next(err);
         }
-        // 换了新图或勾选删除时，旧图不再使用；否则保留原图
-        var dropOld = !!newUrl || parsed.form.removeImage;
-        parsed.form.imageUrl = newUrl || (dropOld ? null : item.image_url);
-        itemModel.update(item.id, req.user.id, parsed.form, function (err, affected) {
+        checkImages(req, parsed.errors, keptCount);
+        if (validate.hasErrors(parsed.errors)) {
+          return renderForm(res, next, { item: item, images: images, form: parsed.form, errors: parsed.errors });
+        }
+        upload.saveAll(req.files || [], function (err, newUrls) {
           if (err) {
-            upload.remove(newUrl);
             return next(err);
           }
-          if (affected === 0) {
-            upload.remove(newUrl);
-            req.flash('error', '商品状态已变化，未能保存');
-            return res.redirect('/items/my');
-          }
-          if (dropOld) {
-            upload.remove(item.image_url);
-          }
-          req.flash('success', '修改已保存');
-          res.redirect('/items/' + item.id);
+          itemModel.update(item.id, req.user.id, parsed.form, parsed.form.removeImages, newUrls, function (err, result) {
+            if (err) {
+              newUrls.forEach(upload.remove);
+              return next(err);
+            }
+            if (result.affected === 0) {
+              newUrls.forEach(upload.remove);
+              req.flash('error', result.tooMany ? '图片已超过 ' + upload.MAX_ITEM_IMAGES + ' 张，未能保存，请重新编辑' : '商品状态已变化，未能保存');
+              return res.redirect(result.tooMany ? '/items/' + item.id + '/edit' : '/items/my');
+            }
+            // 删除的旧图片在提交成功后才从磁盘删掉
+            result.removedUrls.forEach(upload.remove);
+            req.flash('success', '修改已保存');
+            res.redirect('/items/' + item.id);
+          });
         });
       });
     });

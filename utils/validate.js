@@ -29,6 +29,14 @@ function isPhone(text) {
   return /^1[3-9][0-9]{9}$/.test(text);
 }
 
+// 密码（F3 注册、F21 修改密码、F24 重置密码）：8–20 位，同时包含大写字母、小写字母和数字；其他字符不限
+var PASSWORD_RULE = '密码需要 8–20 位，且同时包含大写字母、小写字母和数字';
+
+function isPassword(text) {
+  return typeof text === 'string' && text.length >= 8 && text.length <= 20 &&
+    /[A-Z]/.test(text) && /[a-z]/.test(text) && /[0-9]/.test(text);
+}
+
 // 0–99999.99，最多两位小数
 function isPrice(text) {
   return /^\d{1,5}(\.\d{1,2})?$/.test(text);
@@ -41,6 +49,19 @@ function toId(value) {
   }
   var n = Number(value);
   return n <= 4294967295 ? n : null;
+}
+
+// 多选框提交的 id：可能是一个字符串，也可能是数组；只保留正整数 id，去掉重复
+function idList(value) {
+  var list = Array.isArray(value) ? value : [value];
+  var ids = [];
+  list.forEach(function (v) {
+    var id = toId(v);
+    if (id !== null && ids.indexOf(id) === -1) {
+      ids.push(id);
+    }
+  });
+  return ids;
 }
 
 // LIKE 查询参数：转义 % 和 _，再在两边加 %
@@ -63,8 +84,8 @@ function itemForm(body) {
     categoryId: str(body.categoryId),
     price: str(body.price),
     conditionLevel: str(body.conditionLevel),
-    // 编辑时勾选“删除图片，改用默认图”
-    removeImage: str(body.removeImage) === '1',
+    // 编辑时勾选要删除的旧图片（可多选），只保留合法 id、去掉重复
+    removeImages: idList(body.removeImages),
     description: str(body.description)
   };
   var errors = {};
@@ -97,8 +118,11 @@ module.exports = {
   isUsername: isUsername,
   phone: phone,
   isPhone: isPhone,
+  PASSWORD_RULE: PASSWORD_RULE,
+  isPassword: isPassword,
   isPrice: isPrice,
   toId: toId,
+  idList: idList,
   likeParam: likeParam,
   safeNext: safeNext,
   itemForm: itemForm,

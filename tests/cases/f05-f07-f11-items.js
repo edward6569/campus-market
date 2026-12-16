@@ -76,7 +76,7 @@ function itemOrder(html) {
 module.exports = {
   title: '发布与管理（F5、F6、F7、F11）',
   run: async function (ctx) {
-    var r, H, before, after, row, id;
+    var r, H, before, after, row, id, n0;
 
     async function itemCount() {
       return Number(await ctx.q('SELECT COUNT(*) FROM items'));
@@ -159,10 +159,10 @@ module.exports = {
     // T-F6-05 一件商品都没有时提示并给出去发布入口
     await ctx.guest.post('/register', { phone: '13920000001',
       studentNo: '2023001005', realName: '孙七', username: 'sunqi_f6', nickname: '七七',
-      password: '123456', password2: '123456'
+      password: 'Sunqi2023', password2: 'Sunqi2023'
     });
     var newbie = ctx.newClient('sunqi_f6');
-    r = await newbie.login('sunqi_f6');
+    r = await newbie.login('sunqi_f6', 'Sunqi2023');
     ctx.check('T-F6-05', '新注册用户孙七登录成功', r.status, 302);
     r = await newbie.get('/items/my');
     ctx.check('T-F6-05', '我的发布页 200', r.status, 200);
@@ -305,10 +305,53 @@ module.exports = {
       ctx.check('T-F5-12', label + '：items 表记录数不变', await itemCount(), n0);
       ctx.check('T-F5-12', label + '：public/uploads 没有新文件', ctx.uploads().length, f0);
     }
-    var typeErr = /field-error">只能上传 JPG、PNG、GIF、WEBP 格式的图片</;
+    var typeErr = /field-error">只能上传 JPG、PNG、GIF、WEBP 格式的图片（第 1 张不是）</;
     await rejectUpload('SVG 脚本伪装成 PNG', ctx.images.fakeSvg, typeErr);
     await rejectUpload('文本文件', ctx.images.text, typeErr);
-    await rejectUpload('超过 2MB', ctx.images.big, /field-error">图片不能超过 2MB</);
+    await rejectUpload('超过 2MB', ctx.images.big, /field-error">每张图片不能超过 2MB</);
+
+    // T-F5-17 一次选择多张图片发布（V1.9）：按选择顺序保存，第一张为封面，详情页可切换查看
+    var many = [ctx.images.png, ctx.images.jpg, ctx.images.gif];
+    n0 = await itemCount();
+    r = await ctx.A.upload('/items', itemForm({ title: 'M4测试 三张图片' }), many);
+    ctx.check('T-F5-17', '选择 3 张发布：跳到我的发布', r.line, '302 /items/my');
+    id = (await lastItem()).split('\t')[0];
+    var imgs = await ctx.rows('SELECT url, sort_order FROM item_images WHERE item_id = ? ORDER BY sort_order', [id]);
+    ctx.check('T-F5-17', 'item_images 写入 3 条，sort_order 为 0、1、2', imgs.map(function (x) { return x.sort_order; }).join(','), '0,1,2');
+    ctx.check('T-F5-17', '按选择顺序保存为 png、jpg、gif', imgs.map(function (x) { return x.url.split('.').pop(); }).join(','), 'png,jpg,gif');
+    ctx.check('T-F5-17', 'items.image_url（封面）为第一张', await ctx.q('SELECT image_url FROM items WHERE id = ?', [id]), imgs[0].url);
+    ctx.check('T-F5-17', '3 个文件都已保存', imgs.every(function (x) { return ctx.uploadExists(x.url); }), true);
+    H = (await ctx.guest.get('/items/' + id)).text;
+    ctx.check('T-F5-17', '详情页大图为封面，显示“1 / 3”', new RegExp('id="gallery-main" src="' + imgs[0].url + '"[\\s\\S]*1 / 3').test(H), true);
+    ctx.check('T-F5-17', '详情页有 3 张缩略图，依次链接到各图片', (H.match(/class="gallery-thumb[ "][^>]*/g) || []).length === 3 &&
+      imgs.every(function (x) { return H.indexOf('href="' + x.url + '" class="gallery-thumb') !== -1; }), true);
+    ctx.check('T-F5-17', '首页卡片显示封面', (await ctx.guest.get('/')).text, new RegExp('<img src="' + imgs[0].url + '" alt="M4测试 三张图片"'));
+    var nine = [];
+    for (var k9 = 0; k9 < 9; k9++) {
+      nine.push({ buf: Buffer.concat([ctx.images.png.buf, Buffer.from([k9])]), type: 'image/png', name: k9 + '.png' });
+    }
+    r = await ctx.A.upload('/items', itemForm({ title: 'M4测试 九张图片' }), nine);
+    id = (await lastItem()).split('\t')[0];
+    ctx.check('T-F5-17', '9 张（上限）可以发布', r.line + ' ' + await ctx.q('SELECT COUNT(*) FROM item_images WHERE item_id = ?', [id]), '302 /items/my 9');
+    ctx.check('T-F5-17', 'items 表共多 2 条', await itemCount(), n0 + 2);
+
+    // T-F5-18 超过 9 张、多张中有一张不是图片：整单拒绝，不写库，不留下文件（V1.9）
+    n0 = await itemCount();
+    var f0 = ctx.uploads().length;
+    r = await ctx.A.upload('/items', itemForm({ title: 'M4测试 十张图片' }), nine.concat([ctx.images.png]));
+    ctx.check('T-F5-18', '10 张：停留在发布页，提示每件商品最多 9 张图片',
+      r.status === 200 && /field-error">每件商品最多 9 张图片</.test(r.text), true);
+    ctx.check('T-F5-18', '10 张：标题保留', r.text, /name="title" value="M4测试 十张图片"/);
+    r = await ctx.A.upload('/items', itemForm({ title: 'M4测试 混入文本' }), [ctx.images.png, ctx.images.text, ctx.images.jpg]);
+    ctx.check('T-F5-18', '第 2 张是文本文件：提示第 2 张不是图片', r.text, /field-error">只能上传 JPG、PNG、GIF、WEBP 格式的图片（第 2 张不是）</);
+    r = await ctx.A.upload('/items', itemForm({ title: 'M4测试 混入大图' }), [ctx.images.png, ctx.images.big]);
+    ctx.check('T-F5-18', '其中一张超过 2MB：提示每张图片不能超过 2MB', r.text, /field-error">每张图片不能超过 2MB</);
+    r = await ctx.A.upload('/items', itemForm({ title: 'M4测试 旧字段名', price: 'abc' }), [ctx.images.png]);
+    ctx.check('T-F5-18', '表单其他内容有误时：提示重新选择图片', r.text, /field-error">表单其他内容有误，请重新选择图片</);
+    r = await ctx.A.upload('/items', itemForm({ title: 'M4测试 旧字段名' }), [{ buf: ctx.images.png.buf, type: 'image/png', name: 'a.png', field: 'image' }]);
+    ctx.check('T-F5-18', '用其他字段名提交文件：提示图片上传失败', r.text, /field-error">图片上传失败，请重新选择</);
+    ctx.check('T-F5-18', 'items 表记录数不变', await itemCount(), n0);
+    ctx.check('T-F5-18', 'public/uploads 没有新文件', ctx.uploads().length, f0);
 
     // T-F5-13 描述边界：5 字、500 字可以发布
     ctx.check('T-F5-13', '5 字描述入库', (await acceptPublish('T-F5-13', '描述 5 字', { title: 'M4测试 描述5', description: '九成新可议' })).split('\t')[8], '九成新可议');
@@ -507,28 +550,32 @@ module.exports = {
     ctx.check('T-F11-02', '详情页显示新图片', H, new RegExp('src="' + img1 + '"'));
     ctx.check('T-F11-02', '首页显示新标题', await homeHas('高数同济七版 上下册 送笔记'), true);
 
-    // T-F11-13 不选新图片保留原图；换一张新图片后旧图片文件被删除
+    // T-F11-13 不选新图片保留原图；追加新图片时原图仍是封面；勾选删除封面后，剩下的第一张成为封面，旧文件被删除
+    var id1 = await ctx.q('SELECT id FROM item_images WHERE item_id = 1 AND url = ?', [img1]);
     H = (await ctx.A.get('/items/1/edit')).text;
-    ctx.check('T-F11-13', '编辑页预览显示当前图片', H, new RegExp('id="image-preview" src="' + img1 + '"'));
-    ctx.check('T-F11-13', '编辑页提供“删除图片，改用默认图”', H, /name="removeImage" value="1"/);
+    ctx.check('T-F11-13', '编辑页显示现有图片并标为封面', new RegExp('src="' + img1 + '"[^>]*>\\s*<span class="image-badge">封面</span>').test(H), true);
+    ctx.check('T-F11-13', '编辑页每张图片都有“删除”多选框', H, new RegExp('name="removeImages" value="' + id1 + '"'));
     r = await ctx.A.post('/items/1/edit', edit1);
     ctx.check('T-F11-13', '不选图片保存：跳到详情页', r.line, '302 /items/1');
     ctx.check('T-F11-13', '不选图片保存：image_url 不变', await ctx.q('SELECT image_url FROM items WHERE id = 1'), img1);
     ctx.check('T-F11-13', '不选图片保存：原图片文件仍在', ctx.uploadExists(img1), true);
     r = await ctx.A.upload('/items/1/edit', edit1, ctx.images.png2);
-    var img2 = await ctx.q('SELECT image_url FROM items WHERE id = 1');
-    ctx.check('T-F11-13', '换新图片：跳到详情页', r.line, '302 /items/1');
-    ctx.check('T-F11-13', '换新图片：image_url 变为另一个随机名', img2 !== img1 && /^\/uploads\/[a-f0-9]{32}\.png$/.test(img2), true);
-    ctx.check('T-F11-13', '换新图片：新文件存在', ctx.uploadExists(img2), true);
-    ctx.check('T-F11-13', '换新图片：旧图片文件已删除', ctx.uploadExists(img1), false);
+    var img2 = await ctx.q('SELECT url FROM item_images WHERE item_id = 1 ORDER BY sort_order DESC LIMIT 1');
+    ctx.check('T-F11-13', '追加新图片：跳到详情页', r.line, '302 /items/1');
+    ctx.check('T-F11-13', '追加新图片：共 2 张，新图排在后面（随机名）', await ctx.q('SELECT COUNT(*) FROM item_images WHERE item_id = 1') === '2' && img2 !== img1 && /^\/uploads\/[a-f0-9]{32}\.png$/.test(img2), true);
+    ctx.check('T-F11-13', '追加新图片：封面仍是原图，两个文件都在', (await ctx.q('SELECT image_url FROM items WHERE id = 1')) === img1 && ctx.uploadExists(img1) && ctx.uploadExists(img2), true);
+    r = await ctx.A.upload('/items/1/edit', Object.assign({ removeImages: id1 }, edit1));
+    ctx.check('T-F11-13', '勾选删除封面：跳到详情页', r.line, '302 /items/1');
+    ctx.check('T-F11-13', '勾选删除封面：剩下的新图成为封面', await ctx.q('SELECT image_url FROM items WHERE id = 1'), img2);
+    ctx.check('T-F11-13', '勾选删除封面：旧图片文件已删除，记录已删除', !ctx.uploadExists(img1) && (await ctx.q('SELECT COUNT(*) FROM item_images WHERE item_id = 1')) === '1', true);
 
-    // T-F11-03 换分类、勾选“删除图片”也能保存；删除后显示默认图，图片文件被删除
-    r = await ctx.A.post('/items/1/edit', {
+    // T-F11-03 换分类、勾选删除全部图片也能保存；删除后显示默认图，图片文件被删除
+    r = await ctx.A.upload('/items/1/edit', {
       title: '高数同济七版 上下册 送笔记', categoryId: '7', price: '19.9', conditionLevel: '4',
-      removeImage: '1', description: '上下册一起出，附送整理好的期末复习笔记。'
+      removeImages: await ctx.q('SELECT id FROM item_images WHERE item_id = 1'), description: '上下册一起出，附送整理好的期末复习笔记。'
     });
     ctx.check('T-F11-03', '保存后跳到详情页', r.line, '302 /items/1');
-    ctx.check('T-F11-03', '分类改为 7、image_url 变为 NULL', await ctx.q('SELECT category_id, image_url FROM items WHERE id = 1'), '7\t');
+    ctx.check('T-F11-03', '分类改为 7、image_url 变为 NULL，没有图片记录', await ctx.q('SELECT category_id, image_url, (SELECT COUNT(*) FROM item_images WHERE item_id = 1) FROM items WHERE id = 1'), '7\t\t0');
     ctx.check('T-F11-03', '原图片文件已删除', ctx.uploadExists(img2), false);
     H = (await ctx.A.get('/items/1')).text;
     ctx.check('T-F11-03', '详情页分类显示“其他”', H, /<dd>其他<\/dd>/);
@@ -586,8 +633,8 @@ module.exports = {
       ['分类不存在 999', { categoryId: '999' }, /field-error">请选择有效的分类</],
       ['分类停用 8', { categoryId: '8' }, /field-error">请选择有效的分类</],
       ['成色 5', { conditionLevel: '5' }, /field-error">请选择成色</],
-      ['图片不是图片格式（文本文件）', { __file: 'text' }, /field-error">只能上传 JPG、PNG、GIF、WEBP 格式的图片</],
-      ['图片超过 2MB', { __file: 'big' }, /field-error">图片不能超过 2MB</],
+      ['图片不是图片格式（文本文件）', { __file: 'text' }, /field-error">只能上传 JPG、PNG、GIF、WEBP 格式的图片（第 1 张不是）</],
+      ['图片超过 2MB', { __file: 'big' }, /field-error">每张图片不能超过 2MB</],
       ['描述 4 字', { description: '四个字的' }, /field-error">描述需要 5–500 个字</],
       ['标题 31 字', { title: repeat('标', 31) }, /field-error">标题需要 2–30 个字</]
     ];
@@ -666,5 +713,30 @@ module.exports = {
     r = await ctx.A.post('/items/99999/edit', base4);
     ctx.check('T-F11-12', '提交编辑不存在的商品：404', r.status, 404);
     ctx.check('T-F11-12', '鼠标内容不变', await ctx.q('SELECT title, price FROM items WHERE id = 4'), '罗技 M330 静音鼠标\t45.00');
+
+    // T-F11-14 编辑时张数超过 9 张被拒绝；只能删除本商品的图片（V1.9）
+    var nine4 = [];
+    for (var n4 = 0; n4 < 8; n4++) {
+      nine4.push({ buf: Buffer.concat([ctx.images.png.buf, Buffer.from([n4])]), type: 'image/png', name: n4 + '.png' });
+    }
+    r = await ctx.A.upload('/items/4/edit', base4, nine4);
+    ctx.check('T-F11-14', '准备：鼠标先上传 8 张', r.line + ' ' + await ctx.q('SELECT COUNT(*) FROM item_images WHERE item_id = 4'), '302 /items/4 8');
+    var f4 = ctx.uploads().length;
+    r = await ctx.A.upload('/items/4/edit', base4, [ctx.images.png, ctx.images.jpg]);
+    ctx.check('T-F11-14', '已有 8 张再加 2 张：停留在编辑页并提示还能添加几张',
+      r.status === 200 && /field-error">每件商品最多 9 张图片：已保留 8 张，最多还能添加 1 张</.test(r.text), true);
+    ctx.check('T-F11-14', '仍是 8 张，没有新文件', await ctx.q('SELECT COUNT(*) FROM item_images WHERE item_id = 4') + ' ' + (ctx.uploads().length - f4), '8 0');
+    var del2 = (await ctx.rows('SELECT id FROM item_images WHERE item_id = 4 ORDER BY sort_order LIMIT 2')).map(function (x) { return String(x.id); });
+    r = await ctx.A.upload('/items/4/edit', Object.assign({ removeImages: del2 }, base4), [ctx.images.png, ctx.images.jpg, ctx.images.gif]);
+    ctx.check('T-F11-14', '勾选删除 2 张、同时添加 3 张（共 9 张）：保存成功', r.line + ' ' + await ctx.q('SELECT COUNT(*) FROM item_images WHERE item_id = 4'), '302 /items/4 9');
+    var otherImg = await ctx.q('SELECT id FROM item_images WHERE item_id = 4 ORDER BY sort_order LIMIT 1');
+    r = await ctx.B.upload('/items/12/edit', Object.assign({ removeImages: otherImg }, {
+      title: '加厚瑜伽垫 10mm', categoryId: '5', price: '25', conditionLevel: '2', description: '体育课买的，用过几次，已清洗。'
+    }));
+    ctx.check('T-F11-14', 'lisi 编辑自己的商品时提交 zhangsan 商品的图片 id：保存成功但不影响别人的图片',
+      r.line + ' ' + await ctx.q('SELECT COUNT(*) FROM item_images WHERE id = ?', [otherImg]), '302 /items/12 1');
+    r = await ctx.B.upload('/items/4/edit', Object.assign({ removeImages: otherImg }, base4));
+    ctx.check('T-F11-14', 'lisi 提交编辑 zhangsan 的商品并要求删图：403，图片仍在',
+      r.status + ' ' + await ctx.q('SELECT COUNT(*) FROM item_images WHERE item_id = 4'), '403 9');
   }
 };

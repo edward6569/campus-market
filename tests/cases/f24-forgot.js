@@ -92,38 +92,47 @@ module.exports = {
     ctx.check('T-F24-03', '“已处理”页不再显示重置码，只显示已发码和有效期', H.indexOf(got.code) === -1 && /已发码 · admin/.test(H) && /已输错 0 次/.test(H), true);
     ctx.check('T-F24-03', '李同学重置前已登录', (await ctx.B.get('/items/my')).status, 200);
     var hash0 = await ctx.q('SELECT password_hash FROM users WHERE id = 3');
-    r = await postAndFlash(guest, '/reset', { username: 'lisi', code: ' ' + got.code.toLowerCase().replace('-', ' ') + ' ', newPassword: 'reset888', newPassword2: 'reset888' });
+    r = await postAndFlash(guest, '/reset', { username: 'lisi', code: ' ' + got.code.toLowerCase().replace('-', ' ') + ' ', newPassword: 'Reset888', newPassword2: 'Reset888' });
     ctx.check('T-F24-03', '重置码小写、带空格也能用：跳到登录页并提示', r.res.line === '302 /login' && r.flash === 'success：密码已重置，请用新密码登录', true);
     ctx.check('T-F24-03', 'password_hash 换成新的 bcrypt 散列', /^\$2[aby]\$10\$.{53}$/.test(await ctx.q('SELECT password_hash FROM users WHERE id = 3')) &&
       (await ctx.q('SELECT password_hash FROM users WHERE id = 3')) !== hash0, true);
     ctx.check('T-F24-03', '申请变为已使用，散列清空', await ctx.q("SELECT CONCAT(status, '|', IFNULL(code_hash, 'null'), '|', used_at IS NOT NULL) FROM password_resets WHERE id = ?", [lisiReq]), '3|null|1');
     ctx.check('T-F24-03', '原来已登录的设备退出，跳到登录页', (await ctx.B.get('/items/my')).line, /^302 \/login/);
-    ctx.check('T-F24-03', '旧密码不能登录，新密码可以', !(await canLogin('lisi', '123456')) && await canLogin('lisi', 'reset888'), true);
-    r = await ctx.guest.post('/reset', { username: 'lisi', code: got.code, newPassword: 'again888', newPassword2: 'again888' });
+    ctx.check('T-F24-03', '旧密码不能登录，新密码可以', !(await canLogin('lisi', '123456')) && await canLogin('lisi', 'Reset888'), true);
+    r = await ctx.guest.post('/reset', { username: 'lisi', code: got.code, newPassword: 'Again888', newPassword2: 'Again888' });
     ctx.check('T-F24-03', '同一个重置码不能再用：400', r.status === 400 && r.text.indexOf(INVALID) !== -1, true);
 
     // T-F24-04 输错重置码、表单不合法；输错 5 次作废
     got = await issue(1);
     var W0 = await ctx.q('SELECT password_hash FROM users WHERE id = 4');
     r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'abc', newPassword2: 'abc' });
-    ctx.check('T-F24-04', '新密码太短：400，提示，不消耗重置码', r.status === 400 && /新密码需要 6–20 位/.test(r.text) &&
+    ctx.check('T-F24-04', '新密码太短：400，提示，不消耗重置码', r.status === 400 && /新密码需要 8–20 位，且同时包含大写字母、小写字母和数字/.test(r.text) &&
       (await ctx.q('SELECT attempts FROM password_resets WHERE id = 1')) === '0', true);
-    r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'newpass1', newPassword2: 'newpass2' });
-    ctx.check('T-F24-04', '两次不一致：400，提示，页面不回显密码', r.status === 400 && /两次输入的新密码不一致/.test(r.text) && r.text.indexOf('newpass1') === -1, true);
-    r = await ctx.guest.post('/reset', { username: 'wangwu', code: 'ABC', newPassword: 'newpass1', newPassword2: 'newpass1' });
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'newpass12', newPassword2: 'newpass12' });
+    ctx.check('T-F24-07', '新密码 8 位以上但缺大写字母：400，提示密码规则，不消耗重置码', r.status === 400 && /新密码需要 8–20 位，且同时包含大写字母、小写字母和数字/.test(r.text) &&
+      (await ctx.q('SELECT attempts FROM password_resets WHERE id = 1')) === '0', true);
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'NEWPASS12', newPassword2: 'NEWPASS12' });
+    ctx.check('T-F24-07', '缺小写字母：400，提示密码规则', r.status === 400 && /新密码需要 8–20 位，且同时包含大写字母、小写字母和数字/.test(r.text), true);
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'Newpassword', newPassword2: 'Newpassword' });
+    ctx.check('T-F24-07', '缺数字：400，提示密码规则，页面不回显密码', r.status === 400 && /新密码需要 8–20 位，且同时包含大写字母、小写字母和数字/.test(r.text) && r.text.indexOf('Newpassword') === -1, true);
+    ctx.check('T-F24-07', 'wangwu 的密码没有变化，重置码仍有效（未作废、未计错）',
+      (await ctx.q('SELECT password_hash FROM users WHERE id = 4')) === W0 && (await ctx.q('SELECT CONCAT(status, attempts) FROM password_resets WHERE id = 1')) === '10', true);
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'Newpass1', newPassword2: 'Newpass2' });
+    ctx.check('T-F24-04', '两次不一致：400，提示，页面不回显密码', r.status === 400 && /两次输入的新密码不一致/.test(r.text) && r.text.indexOf('Newpass1') === -1, true);
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: 'ABC', newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     ctx.check('T-F24-04', '重置码位数不对：400，保留用户名', r.status === 400 && /重置码是 8 位字母和数字/.test(r.text) && /value="wangwu"/.test(r.text), true);
-    r = await ctx.guest.post('/reset', { username: 'zhangsan', code: got.code, newPassword: 'newpass1', newPassword2: 'newpass1' });
+    r = await ctx.guest.post('/reset', { username: 'zhangsan', code: got.code, newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     ctx.check('T-F24-04', '别人的重置码不能用在自己账号上', r.status === 400 && r.text.indexOf(INVALID) !== -1 &&
       (await ctx.q('SELECT status FROM password_resets WHERE id = 1')) === '1', true);
     var wrong = got.code.charAt(0) === 'A' ? 'BBBB-BBBB' : 'AAAA-AAAA';
     for (var k = 1; k <= 4; k++) {
-      await ctx.guest.post('/reset', { username: 'wangwu', code: wrong, newPassword: 'newpass1', newPassword2: 'newpass1' });
+      await ctx.guest.post('/reset', { username: 'wangwu', code: wrong, newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     }
     ctx.check('T-F24-04', '输错 4 次：仍为已发码，记 4 次', await ctx.q("SELECT CONCAT(status, '|', attempts) FROM password_resets WHERE id = 1"), '1|4');
-    r = await ctx.guest.post('/reset', { username: 'wangwu', code: wrong, newPassword: 'newpass1', newPassword2: 'newpass1' });
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: wrong, newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     ctx.check('T-F24-04', '第 5 次输错：400，同样的提示', r.status === 400 && r.text.indexOf(INVALID) !== -1, true);
     ctx.check('T-F24-04', '申请作废，散列清空', await ctx.q("SELECT CONCAT(status, '|', attempts, '|', IFNULL(code_hash, 'null')) FROM password_resets WHERE id = 1"), '4|5|null');
-    r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'newpass1', newPassword2: 'newpass1' });
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: got.code, newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     ctx.check('T-F24-04', '作废后正确的码也不能用，密码不变', r.status === 400 && (await ctx.q('SELECT password_hash FROM users WHERE id = 4')) === W0, true);
     ctx.check('T-F24-04', '作废后不能再对这条申请发码', (await issue(1)).flash, 'error：这条申请已经处理完了，不能发放重置码');
 
@@ -132,24 +141,24 @@ module.exports = {
     var wReq = await latestId(4);
     var first = await issue(wReq);
     await ctx.q('UPDATE password_resets SET expires_at = NOW() - INTERVAL 1 MINUTE WHERE id = ?', [wReq]);
-    r = await ctx.guest.post('/reset', { username: 'wangwu', code: first.code, newPassword: 'newpass1', newPassword2: 'newpass1' });
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: first.code, newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     ctx.check('T-F24-05', '过期的重置码：400，提示无效或已过期', r.status === 400 && r.text.indexOf(INVALID) !== -1, true);
     ctx.check('T-F24-05', '“已处理”中显示“重置码已过期”和“重新生成”按钮', (await ctx.admin.get('/admin/resets?view=done')).text,
       new RegExp('重置码已过期[\\s\\S]*?action="/admin/resets/' + wReq + '/issue"[\\s\\S]*?重新生成重置码'));
     var second = await issue(wReq);
     ctx.check('T-F24-05', '重新生成得到不同的码，有效期重新计算', second.code !== '' && second.code !== first.code &&
       Number(await ctx.q('SELECT TIMESTAMPDIFF(MINUTE, NOW(), expires_at) FROM password_resets WHERE id = ?', [wReq])) >= 28, true);
-    r = await ctx.guest.post('/reset', { username: 'wangwu', code: first.code, newPassword: 'newpass1', newPassword2: 'newpass1' });
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: first.code, newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     ctx.check('T-F24-05', '旧码不能用', r.status === 400 && r.text.indexOf(INVALID) !== -1, true);
     // 再提交一次申请并发码：上一条已发码的申请作废，只有最新的码有效
     await postAndFlash(ctx.newClient('g-w2'), '/forgot', { username: 'wangwu', studentNo: '2023001003', realName: '王五' });
     var wReq2 = await latestId(4);
     var third = await issue(wReq2);
     ctx.check('T-F24-05', '新申请发码后，上一条已发码的申请作废', await ctx.q('SELECT status FROM password_resets WHERE id = ?', [wReq]), '4');
-    r = await ctx.guest.post('/reset', { username: 'wangwu', code: second.code, newPassword: 'newpass1', newPassword2: 'newpass1' });
+    r = await ctx.guest.post('/reset', { username: 'wangwu', code: second.code, newPassword: 'Newpass1', newPassword2: 'Newpass1' });
     ctx.check('T-F24-05', '上一条申请的码不能用', r.status === 400, true);
-    r = await postAndFlash(ctx.newClient('g-w3'), '/reset', { username: 'wangwu', code: third.code, newPassword: 'wangwu66', newPassword2: 'wangwu66' });
-    ctx.check('T-F24-05', '最新的码可以用', r.res.line === '302 /login' && await canLogin('wangwu', 'wangwu66'), true);
+    r = await postAndFlash(ctx.newClient('g-w3'), '/reset', { username: 'wangwu', code: third.code, newPassword: 'Wangwu66', newPassword2: 'Wangwu66' });
+    ctx.check('T-F24-05', '最新的码可以用', r.res.line === '302 /login' && await canLogin('wangwu', 'Wangwu66'), true);
 
     // T-F24-06 驳回、作废与权限
     await postAndFlash(ctx.newClient('g-z'), '/forgot', { username: 'zhangsan', studentNo: '2023001001', realName: '张三' });
@@ -169,7 +178,7 @@ module.exports = {
     await ctx.admin.post('/admin/resets/' + zReq2 + '/reject', { note: '' });
     ctx.check('T-F24-06', '作废已发出的码：理由默认“未能核实是本人”，码不能再用',
       (await ctx.q('SELECT handle_note FROM password_resets WHERE id = ?', [zReq2])) === '未能核实是本人' &&
-      (await ctx.guest.post('/reset', { username: 'zhangsan', code: zCode.code, newPassword: 'newpass1', newPassword2: 'newpass1' })).status === 400, true);
+      (await ctx.guest.post('/reset', { username: 'zhangsan', code: zCode.code, newPassword: 'Newpass1', newPassword2: 'Newpass1' })).status === 400, true);
     ctx.check('T-F24-06', '驳回理由 101 字：提示，不处理', (await postAndFlash(ctx.admin, '/admin/resets/1/reject', { note: new Array(102).join('字') })).flash, 'error：驳回理由不能超过 100 字');
     ctx.check('T-F24-06', '不存在、编号非法：404', (await ctx.admin.post('/admin/resets/999/issue', {})).status === 404 &&
       (await ctx.admin.post('/admin/resets/999/reject', {})).status === 404 && (await ctx.admin.post('/admin/resets/abc/issue', {})).status === 404, true);

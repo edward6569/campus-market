@@ -43,21 +43,28 @@
 
     <%# 图片放在表单最后：图片过大时服务器停止读取，前面的文字内容仍能完整保留 %>
     <div class="image-field">
-      <span class="field-label">图片（选填）</span>
-      <div class="image-picker">
-        <img id="image-preview" src="<%= imageSrc(item && item.image_url) %>" alt="图片预览" onerror="this.onerror=null;this.src='/img/default-item.svg'">
-        <div class="image-picker-body">
-          <label class="btn image-choose">选择图片
-            <input type="file" name="image" id="image-input" accept="image/jpeg,image/png,image/gif,image/webp">
-          </label>
-          <span class="hint" id="image-name"><%= item && item.image_url ? '当前图片，不选则保留' : '不选则使用默认图片' %></span>
-          <span class="hint">支持 JPG、PNG、GIF、WEBP，不超过 2MB</span>
-          <% if (item && item.image_url) { %>
-            <label class="radio"><input type="checkbox" name="removeImage" value="1" id="image-remove" <%= form.removeImage ? 'checked' : '' %>> 删除图片，改用默认图</label>
-          <% } %>
+      <span class="field-label">图片（选填，最多 <%= maxImages %> 张，第一张作为封面）</span>
+      <% if (images.length) { %>
+        <%# 编辑：现有图片，勾选的会在保存后删除 %>
+        <div class="image-grid" id="image-current">
+          <% images.forEach(function (img, index) { %>
+            <label class="image-thumb">
+              <img src="<%= imageSrc(img.url) %>" alt="第 <%= index + 1 %> 张" onerror="this.onerror=null;this.src='/img/default-item.svg'">
+              <% if (index === 0) { %><span class="image-badge">封面</span><% } %>
+              <span class="image-remove"><input type="checkbox" name="removeImages" value="<%= img.id %>" <%= form.removeImages && form.removeImages.indexOf(img.id) !== -1 ? 'checked' : '' %>> 删除</span>
+            </label>
+          <% }) %>
         </div>
+      <% } %>
+      <div class="image-grid" id="image-new" hidden></div>
+      <div class="image-picker-body">
+        <label class="btn image-choose"><%= images.length ? '添加图片' : '选择图片' %>
+          <input type="file" name="images" id="image-input" multiple accept="image/jpeg,image/png,image/gif,image/webp">
+        </label>
+        <span class="hint" id="image-name"><%= images.length ? '已有 ' + images.length + ' 张，可勾选删除或继续添加' : '可一次选择多张，不选则使用默认图片' %></span>
+        <span class="hint">支持 JPG、PNG、GIF、WEBP，每张不超过 2MB</span>
       </div>
-      <% if (errors.image) { %><span class="field-error"><%= errors.image %></span><% } %>
+      <% if (errors.images) { %><span class="field-error"><%= errors.images %></span><% } %>
     </div>
 
     <div class="form-actions">
@@ -68,31 +75,69 @@
 </div>
 
 <script>
-  // 选择图片后立即预览，并提前提示格式和大小（服务器仍会再校验一次）
+  // 选择图片后立即预览，并提前检查张数、格式和大小（服务器仍会再校验一次）
   (function () {
+    var MAX = <%= maxImages %>;
     var input = document.getElementById('image-input');
-    var preview = document.getElementById('image-preview');
+    var preview = document.getElementById('image-new');
     var nameText = document.getElementById('image-name');
-    var remove = document.getElementById('image-remove');
-    var original = preview.src;
+    var defaultText = nameText.textContent;
+    var boxes = document.querySelectorAll('#image-current input[name=removeImages]');
+
+    function keptCount() {
+      var n = 0;
+      boxes.forEach(function (box) {
+        if (!box.checked) {
+          n++;
+        }
+      });
+      return n;
+    }
+
+    function reset(message) {
+      if (message) {
+        alert(message);
+      }
+      input.value = '';
+      preview.innerHTML = '';
+      preview.hidden = true;
+      nameText.textContent = defaultText;
+    }
+
     input.addEventListener('change', function () {
-      var file = input.files[0];
-      if (!file) {
-        preview.src = original;
-        nameText.textContent = '未选择图片';
-        return;
+      var files = Array.prototype.slice.call(input.files);
+      if (!files.length) {
+        return reset();
       }
-      if (file.size > 2 * 1024 * 1024) {
-        alert('图片不能超过 2MB');
-        input.value = '';
-        preview.src = original;
-        return;
+      var room = MAX - keptCount();
+      if (files.length > room) {
+        return reset('每件商品最多 ' + MAX + ' 张图片，现在最多还能添加 ' + room + ' 张');
       }
-      preview.src = URL.createObjectURL(file);
-      nameText.textContent = file.name;
-      if (remove) {
-        remove.checked = false;
+      var tooBig = files.filter(function (file) { return file.size > 2 * 1024 * 1024; });
+      if (tooBig.length) {
+        return reset('每张图片不能超过 2MB：' + tooBig[0].name);
       }
+      preview.innerHTML = '';
+      files.forEach(function (file) {
+        var img = document.createElement('img');
+        img.src = URL.createObjectURL(file);
+        img.alt = file.name;
+        var cell = document.createElement('span');
+        cell.className = 'image-thumb';
+        cell.appendChild(img);
+        preview.appendChild(cell);
+      });
+      preview.hidden = false;
+      nameText.textContent = '新选择了 ' + files.length + ' 张';
+    });
+
+    // 勾选删除后再选择图片时，按新的剩余张数检查
+    boxes.forEach(function (box) {
+      box.addEventListener('change', function () {
+        if (input.files.length > MAX - keptCount()) {
+          reset('取消删除后超过 ' + MAX + ' 张，已清空新选择的图片，请重新选择');
+        }
+      });
     });
   })();
 </script>

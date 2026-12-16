@@ -1,5 +1,8 @@
 // 商品（F1、F2、F5、F6、F7、F10、F11、F15）
 var db = require('../config/db');
+
+// 每件商品最多的图片张数（与 utils/upload.js 一致）
+var MAX_IMAGES = 9;
 var validate = require('../utils/validate');
 
 // 带卖家、分类、想要人数的查询
@@ -112,29 +115,110 @@ function countSoldByUser(userId, callback) {
   );
 }
 
-// F5：发布，状态默认为 1 在售
-function create(userId, data, callback) {
+// F2、F11：商品的全部图片，按显示顺序
+function listImages(itemId, callback) {
   db.query(
-    'INSERT INTO items (user_id, category_id, title, price, condition_level, image_url, description) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [userId, data.categoryId, data.title, data.price, data.conditionLevel, data.imageUrl || null, data.description],
-    function (err, result) {
-      if (err) {
-        return callback(err);
-      }
-      callback(null, result.insertId);
-    }
+    'SELECT id, url, sort_order FROM item_images WHERE item_id = ? ORDER BY sort_order, id',
+    [itemId],
+    callback
   );
 }
 
-// F11：编辑，条件里带 user_id（归属）和状态（只能编辑在售、已下架）
-function update(id, userId, data, callback) {
-  db.query(
-    'UPDATE items SET category_id = ?, title = ?, price = ?, condition_level = ?, image_url = ?, description = ? ' +
-    'WHERE id = ? AND user_id = ? AND status IN (1, 3)',
-    [data.categoryId, data.title, data.price, data.conditionLevel, data.imageUrl || null, data.description, id, userId],
-    affected(callback)
-  );
+// 在事务连接上插入一组图片，sort_order 从 startOrder 开始
+function insertImages(conn, itemId, urls, startOrder, callback) {
+  if (!urls.length) {
+    return callback(null);
+  }
+  var rows = urls.map(function (url, index) {
+    return [itemId, url, startOrder + index];
+  });
+  conn.query('INSERT INTO item_images (item_id, url, sort_order) VALUES ?', [rows], function (err) {
+    callback(err);
+  });
+}
+
+// F5：发布，状态默认为 1 在售；商品和图片在同一个事务里写入，第一张图片作为封面
+function create(userId, data, imageUrls, callback) {
+  db.withTransaction(function (conn, done) {
+    conn.query(
+      'INSERT INTO items (user_id, category_id, title, price, condition_level, image_url, description) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [userId, data.categoryId, data.title, data.price, data.conditionLevel, imageUrls[0] || null, data.description],
+      function (err, result) {
+        if (err) {
+          return done(err);
+        }
+        insertImages(conn, result.insertId, imageUrls, 0, function (err) {
+          done(err, result.insertId);
+        });
+      }
+    );
+  }, callback);
+}
+
+// F11：编辑。条件里带 user_id（归属）和状态（只能编辑在售、已下架）；
+// removeIds 为要删除的旧图片 id（只删本商品的），newUrls 为新上传的图片，排在保留的图片后面。
+// callback(err, { affected, tooMany, removedUrls })：affected 为 0 表示商品状态已变化，什么都没改；
+// tooMany 表示保留的加上新增的超过 9 张，也什么都没改
+function update(id, userId, data, removeIds, newUrls, callback) {
+  db.withTransaction(function (conn, done) {
+    // 锁住本商品的图片行，避免同时提交的两次编辑把张数加到 9 张以上
+    conn.query(
+      'SELECT id, url, sort_order FROM item_images WHERE item_id = ? ORDER BY sort_order, id FOR UPDATE',
+      [id],
+      function (err, images) {
+        if (err) {
+          return done(err);
+        }
+        var kept = images.filter(function (img) {
+          return removeIds.indexOf(img.id) === -1;
+        });
+        var removed = images.filter(function (img) {
+          return removeIds.indexOf(img.id) !== -1;
+        });
+        if (kept.length + newUrls.length > MAX_IMAGES) {
+          return done(null, { affected: 0, tooMany: true, removedUrls: [] });
+        }
+        var cover = kept.length ? kept[0].url : (newUrls[0] || null);
+        conn.query(
+          'UPDATE items SET category_id = ?, title = ?, price = ?, condition_level = ?, image_url = ?, description = ? ' +
+          'WHERE id = ? AND user_id = ? AND status IN (1, 3)',
+          [data.categoryId, data.title, data.price, data.conditionLevel, cover, data.description, id, userId],
+          function (err, result) {
+            if (err) {
+              return done(err);
+            }
+            if (result.affectedRows === 0) {
+              return done(null, { affected: 0, tooMany: false, removedUrls: [] });
+            }
+            function addNew() {
+              var start = kept.length ? kept[kept.length - 1].sort_order + 1 : 0;
+              insertImages(conn, id, newUrls, start, function (err) {
+                done(err, {
+                  affected: 1,
+                  tooMany: false,
+                  removedUrls: removed.map(function (img) { return img.url; })
+                });
+              });
+            }
+            if (!removed.length) {
+              return addNew();
+            }
+            conn.query(
+              'DELETE FROM item_images WHERE item_id = ? AND id IN (?)',
+              [id, removed.map(function (img) { return img.id; })],
+              function (err) {
+                if (err) {
+                  return done(err);
+                }
+                addNew();
+              }
+            );
+          }
+        );
+      }
+    );
+  }, callback);
 }
 
 // F7：状态流转，条件里同时带 user_id 和原状态
@@ -186,6 +270,8 @@ function listTakenDown(callback) {
 
 module.exports = {
   PAGE_SIZE: PAGE_SIZE,
+  MAX_IMAGES: MAX_IMAGES,
+  listImages: listImages,
   listPublic: listPublic,
   findDetail: findDetail,
   findById: findById,

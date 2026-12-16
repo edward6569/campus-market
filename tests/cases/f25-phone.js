@@ -1,7 +1,7 @@
 // M4 测试用例：手机号（F25）
 // 演示数据：zhangsan 13800001001、lisi 13800001002、wangwu 13800001003、zhaoliu 13800001004（已封禁），admin 没有手机号
 function regForm(o) {
-  var f = { studentNo: '2023001005', realName: '孙七', username: 'sunqi', nickname: '七七', phone: '13912345678', password: 'abc123', password2: 'abc123' };
+  var f = { studentNo: '2023001005', realName: '孙七', username: 'sunqi', nickname: '七七', phone: '13912345678', password: 'Abc12345', password2: 'Abc12345' };
   Object.keys(o || {}).forEach(function (k) {
     f[k] = o[k];
   });
@@ -26,7 +26,7 @@ module.exports = {
     ctx.check('T-F25-01', '带空格和短横线的号码也能注册：跳登录页', r.line, '302 /login');
     ctx.check('T-F25-01', 'users 新增一条，手机号去掉空格和短横线后保存', (await userCount()) === n0 + 1 &&
       (await ctx.q("SELECT phone FROM users WHERE username = 'sunqi'")) === '13912345678', true);
-    ctx.check('T-F25-01', '新账号可以登录', (await ctx.newClient('sunqi').login('sunqi', 'abc123')).line, '302 /');
+    ctx.check('T-F25-01', '新账号可以登录', (await ctx.newClient('sunqi').login('sunqi', 'Abc12345')).line, '302 /');
 
     // T-F25-02 手机号不合法或已被注册
     n0 = await userCount();

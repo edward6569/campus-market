@@ -1,0 +1,21 @@
+<%# 图形验证码：scene 为 login 或 register，error 为错误提示；点击图片或“换一张”刷新 %>
+<div class="captcha-field">
+  <label for="captcha-input" class="field-label">验证码</label>
+  <div class="captcha-row">
+    <input type="text" id="captcha-input" name="captcha" maxlength="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="不区分大小写">
+    <img class="captcha-img" id="captcha-img" src="/captcha/<%= scene %>" width="120" height="44" alt="验证码图片" title="看不清？点击换一张">
+    <button type="button" class="link-button captcha-refresh" id="captcha-refresh">换一张</button>
+  </div>
+  <% if (error) { %><span class="field-error"><%= error %></span><% } %>
+</div>
+<script>
+  (function () {
+    var img = document.getElementById('captcha-img');
+    function refresh() {
+      img.src = '/captcha/<%= scene %>?t=' + Date.now();
+      document.getElementById('captcha-input').value = '';
+    }
+    img.addEventListener('click', refresh);
+    document.getElementById('captcha-refresh').addEventListener('click', refresh);
+  })();
+</script>
