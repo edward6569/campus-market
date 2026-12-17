@@ -1,4 +1,4 @@
-# 把 M1–M4 的 Markdown 文档转换成 Word 文档，输出到 docs/word/
+# 把 M1–M5 的 Markdown 文档转换成 Word 文档，输出到 docs/word/
 # 依赖：pip install pypandoc_binary python-docx
 # 用法：python scripts/md2docx.py            （转换全部）
 #       python scripts/md2docx.py M2         （只转换文件名以 M2 开头的）
@@ -18,7 +18,8 @@ from docx.shared import Cm, Pt, RGBColor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'word')
 DOCS = ['M1-需求分析文档.md', 'M2-概要设计文档.md', 'M3-AI使用说明.md',
-        'M3-代码审查记录.md', 'M4-测试用例表.md', 'M4-测试执行记录.md']
+        'M3-代码审查记录.md', 'M4-测试用例表.md', 'M4-测试执行记录.md',
+        'M5-答辩讲稿.md']
 LANDSCAPE = {'M4-测试用例表.md'}   # 表格列太多，用横向页面
 
 BODY_LATIN, BODY_CJK = 'Calibri', '宋体'
